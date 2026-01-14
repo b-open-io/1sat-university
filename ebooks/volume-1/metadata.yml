@@ -1,0 +1,40 @@
+# Volume 1: BSV Foundations - Metadata
+
+title: "BSV Foundations"
+subtitle: "Master Bitcoin SV Fundamentals"
+series: "1Sat University"
+volume: 1
+total_volumes: 4
+
+# Author information
+author:
+  - 1Sat University Contributors
+
+# Publishing details
+publisher: "1Sat University Press"
+date: "2026-01-13"
+edition: "First Edition"
+version: "1.0.0"
+
+# Rights
+rights: "© 2026 1Sat University. Licensed under CC BY 4.0"
+license: "Creative Commons Attribution 4.0 International"
+
+# Classification
+subject:
+  - "Computers / Programming / General"
+  - "Computers / Cryptocurrencies"
+  - "Technology & Engineering / Telecommunications"
+
+keywords:
+  - "Bitcoin SV"
+  - "BSV development"
+  - "blockchain programming"
+  - "cryptocurrency"
+  - "distributed systems"
+
+# Language
+lang: "en-US"
+
+# Document class
+documentclass: book

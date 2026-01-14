@@ -1,0 +1,106 @@
+{
+  "volume": {
+    "id": "volume-1",
+    "title": "BSV Foundations",
+    "version": "1.0.0"
+  },
+
+  "frontmatter": [
+    {
+      "type": "title-page",
+      "source": "../volume-1/frontmatter/title.md"
+    },
+    {
+      "type": "copyright",
+      "source": "../volume-1/frontmatter/copyright.md"
+    },
+    {
+      "type": "about",
+      "title": "About 1Sat University",
+      "source": "../volume-1/frontmatter/about.md"
+    },
+    {
+      "type": "toc",
+      "title": "Table of Contents",
+      "auto": true
+    },
+    {
+      "type": "foreword",
+      "title": "Foreword: Why BSV Matters",
+      "source": "../volume-1/frontmatter/foreword.md"
+    },
+    {
+      "type": "preface",
+      "title": "How to Use This Book",
+      "source": "../volume-1/frontmatter/how-to-use.md"
+    }
+  ],
+
+  "parts": [
+    {
+      "number": 1,
+      "title": "Bitcoin SV Fundamentals",
+      "chapters": [
+        {
+          "number": 1,
+          "title": "What is Bitcoin SV?",
+          "source": "../../courses/level-1/01-bitcoin-fundamentals/lesson-01-what-is-bsv.md",
+          "exercises": true,
+          "summary": true
+        },
+        {
+          "number": 2,
+          "title": "The UTXO Model",
+          "source": "../../courses/level-1/01-bitcoin-fundamentals/lesson-02-utxo-model.md",
+          "exercises": true,
+          "summary": true
+        },
+        {
+          "number": 3,
+          "title": "Transactions Deep Dive",
+          "source": "../../courses/level-1/01-bitcoin-fundamentals/lesson-03-transactions-deep-dive.md",
+          "exercises": true,
+          "summary": true
+        },
+        {
+          "number": 4,
+          "title": "Blocks and Mining",
+          "source": "../../courses/level-1/01-bitcoin-fundamentals/lesson-04-blocks-and-mining.md",
+          "exercises": true,
+          "summary": true
+        },
+        {
+          "number": 5,
+          "title": "Why BSV Scales",
+          "source": "../../courses/level-1/01-bitcoin-fundamentals/lesson-05-why-bsv-scales.md",
+          "exercises": true,
+          "summary": true
+        }
+      ]
+    }
+  ],
+
+  "backmatter": [
+    {
+      "type": "appendix",
+      "id": "A",
+      "title": "BSV Resources",
+      "source": "../volume-1/backmatter/appendix-a-resources.md"
+    },
+    {
+      "type": "glossary",
+      "title": "Glossary",
+      "source": "../volume-1/backmatter/glossary.md",
+      "sort": true
+    },
+    {
+      "type": "about-authors",
+      "title": "About the Authors",
+      "source": "../volume-1/backmatter/authors.md"
+    }
+  ],
+
+  "metadata": {
+    "source": "../volume-1/metadata.yml"
+  }
+}
