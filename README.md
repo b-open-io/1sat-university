@@ -1,104 +1,87 @@
-# 🎓 1Sat University
+# 1Sat University
 
-> Where Every Satoshi Counts - A Comprehensive BSV Development Course
+> BSV blockchain development curriculum — from first principles to production.
 
-## Welcome to 1Sat University!
+## Overview
 
-1Sat University is your complete learning path to mastering Bitcoin SV development. From basic concepts to building production-ready applications, this course covers everything you need to become a proficient BSV developer.
+1Sat University is a structured course for learning Bitcoin SV development. It covers fundamental concepts, protocol-level tooling, and application architecture across four progressive levels.
 
-## 🎯 Course Overview
+## Course Levels
 
-This university is organized into four progressive levels:
-
-### 🟢 **Level 1: Foundations** (Beginner)
+### Level 1: Foundations
 - Bitcoin basics and key concepts
-- Setting up your development environment
-- Understanding transactions and UTXOs
-- Basic wallet operations
+- Development environment setup
+- Transactions and the UTXO model
+- Wallet operations
 
-### 🟡 **Level 2: Building Blocks** (Intermediate)
+### Level 2: Building Blocks
 - Bitcoin data protocols (BMAP, BAP)
-- Identity and authentication systems
-- Working with Ordinals (NFTs)
-- Smart contract basics
+- Identity and authentication
+- Ordinals and NFTs
+- Smart contracts and templates
 
-### 🔴 **Level 3: Advanced Systems** (Advanced)
-- Real-time blockchain data streaming
-- Token protocols and DeFi
-- Advanced cryptography and signatures
-- Scalability patterns
+### Level 3: Advanced Systems
+- Real-time blockchain data with JungleBus
+- Token protocols
+- Cryptography and signatures
+- AI integration
 
-### 🟣 **Level 4: Production Applications** (Expert)
-- Building full-stack BSV applications
-- Infrastructure and deployment
-- Security best practices
-- Case studies from real projects
+### Level 4: Production Applications
+- Production API design
+- SaaS architecture on BSV
+- Bots and automation
+- Desktop and mobile applications
 
-## 📚 Learning Paths
+## Learning Paths
 
-Choose your path based on your background:
-
-### Web Developer Path
+### Web Developer
 1. TypeScript/JavaScript SDK fundamentals
 2. Building Progressive Web Apps with BSV
 3. Real-time data with Server-Sent Events
 4. Frontend authentication patterns
 
-### Backend Engineer Path
+### Backend Engineer
 1. Go SDK deep dive
-2. Building high-performance services
+2. High-performance service architecture
 3. Blockchain indexing and querying
 4. Infrastructure and scaling
 
-### Full-Stack Path
+### Full-Stack
 1. Complete both paths above
 2. Integration patterns
 3. End-to-end application development
 4. Production deployment strategies
 
-## 🚀 Getting Started
+## Getting Started
 
-1. **Prerequisites**: Basic programming knowledge (JavaScript or Go)
-2. **Setup**: Follow our [Environment Setup Guide](./courses/level-1/01-setup/README.md)
-3. **Choose Your Path**: Select a learning path that matches your experience
-4. **Join the Community**: Connect with other learners in our Discord
+1. **Prerequisites** — Basic programming knowledge in JavaScript or Go
+2. **Setup** — Follow the [Environment Setup Guide](./courses/level-1/02-development-setup/README.md)
+3. **Pick a path** — Choose the learning path that fits your background
+4. **Build the ebook** — Run `bun run ebook:build:v1` to generate the Volume 1 PDF
 
-## 📖 Course Structure
+## Project Structure
 
 ```
 1sat-university/
-├── courses/              # Course content by level
-│   ├── level-1/         # Foundations
-│   ├── level-2/         # Building Blocks
-│   ├── level-3/         # Advanced Systems
-│   └── level-4/         # Production Applications
-├── workshops/           # Hands-on coding workshops
-├── projects/            # Real-world project examples
-├── resources/           # Additional learning materials
-└── assessments/         # Quizzes and challenges
+├── courses/
+│   ├── level-1/          # Foundations
+│   ├── level-2/          # Building Blocks
+│   ├── level-3/          # Advanced Systems
+│   └── level-4/          # Production Applications
+├── ebooks/               # Ebook manifests and build output
+│   ├── manifests/
+│   └── volume-1/
+├── scripts/              # Build and tooling scripts
+└── assets/               # Images and static resources
 ```
 
-## 🛠️ Technologies Covered
+## Technologies
 
-- **Languages**: TypeScript, JavaScript, Go, Python
-- **Runtimes**: Node.js, Bun, Deno
-- **Frameworks**: Next.js, React, Express, Elysia
-- **BSV Libraries**: @bsv/sdk, go-sdk, bitcoin-auth, js-1sat-ord
-- **Protocols**: BMAP, BAP, BRC standards, MCP
-- **Tools**: Docker, Redis, PostgreSQL, Git
+- **Languages**: TypeScript, JavaScript, Go
+- **Runtime**: Bun
+- **BSV Libraries**: @bsv/sdk, bitcoin-auth, bsv-bap, js-1sat-ord
+- **Protocols**: BMAP, BAP, BRC standards
 
-## 🎓 Certification
+## License
 
-Complete all four levels to earn your 1Sat University certification, demonstrating your expertise in BSV development.
-
-## 🤝 Contributing
-
-This is an open-source educational project. Contributions are welcome! See [CONTRIBUTING.md](./CONTRIBUTING.md) for guidelines.
-
-## 📝 License
-
-This course material is licensed under the Creative Commons Attribution 4.0 International License.
-
----
-
-**Ready to start your BSV development journey? Let's begin! 🚀**
+Course material is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
