@@ -1,0 +1,19 @@
+[book]
+title = "1Sat University"
+description = "Educational curriculum for BSV blockchain development"
+authors = ["B-Open"]
+language = "en"
+src = "src"
+
+[build]
+build-dir = "book"
+
+[output.html]
+default-theme = "navy"
+preferred-dark-theme = "navy"
+git-repository-url = "https://github.com/b-open-io/1sat-university"
+edit-url-template = "https://github.com/b-open-io/1sat-university/edit/master/{path}"
+
+[output.html.fold]
+enable = true
+level = 1
