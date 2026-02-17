@@ -816,4 +816,4 @@ In the final lesson, we'll explore real-world BMAP applications and best practic
 
 ---
 
-💡 **Pro Tip**: Start with public indexers, then build custom ones only when you need specific features or control. Don't reinvent the wheel unnecessarily!
+ **Pro Tip**: Start with public indexers, then build custom ones only when you need specific features or control. Don't reinvent the wheel unnecessarily!

@@ -125,17 +125,17 @@ Very few hashes will be below this
 ```
 Attempt 1:
 Header: { version: 1, prev: abc..., merkle: def..., time: 1234567890, bits: 0x1d00ffff, nonce: 0 }
-Hash: 0x0001234567... ❌ Too high (> target)
+Hash: 0x0001234567...  Too high (> target)
 
 Attempt 2:
 Header: { ..., nonce: 1 }
-Hash: 0x0000567890... ❌ Too high
+Hash: 0x0000567890...  Too high
 
 ...
 
 Attempt 1,234,567:
 Header: { ..., nonce: 1234567 }
-Hash: 0x0000000abc... ✅ Below target! Valid block!
+Hash: 0x0000000abc...  Below target! Valid block!
 ```
 
 ### Double SHA-256
@@ -367,7 +367,7 @@ When a miner finds a block:
 ```
 Step 1: Miner finds block
   └─> Hash block header
-      └─> Verify hash < target ✓
+      └─> Verify hash < target 
 
 Step 2: Broadcast to peers
   └─> Send block to connected nodes
@@ -652,7 +652,7 @@ function simulateMining(difficulty: number) {
       const endTime = Date.now()
       const elapsed = (endTime - startTime) / 1000
 
-      console.log(`✅ Block mined!`)
+      console.log(` Block mined!`)
       console.log(`Nonce: ${attempts}`)
       console.log(`Hash: ${hash}`)
       console.log(`Attempts: ${attempts.toLocaleString()}`)

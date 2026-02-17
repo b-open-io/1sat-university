@@ -841,4 +841,4 @@ Build and publish a complete desktop wallet application that includes:
 
 Deploy your application and share it with the 1Sat University community!
 
-[← Back to Module Overview](./README.md) | [🎓 Complete Final Project](../final-project.md)
+[← Back to Module Overview](./README.md) | [ Complete Final Project](../final-project.md)

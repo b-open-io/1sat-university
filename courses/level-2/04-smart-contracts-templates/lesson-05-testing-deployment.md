@@ -201,7 +201,7 @@ describe('Escrow Integration Tests', () => {
     const isValid = spendingTx.verify()
 
     expect(isValid).toBe(true)
-    console.log('✓ Escrow release successful')
+    console.log(' Escrow release successful')
   })
 
   it('should handle refund after timeout', async () => {
@@ -249,7 +249,7 @@ describe('Escrow Integration Tests', () => {
     const isValid = refundTx.verify()
 
     expect(isValid).toBe(true)
-    console.log('✓ Escrow refund successful')
+    console.log(' Escrow refund successful')
   })
 
   it('should reject invalid signatures', async () => {
@@ -291,7 +291,7 @@ describe('Escrow Integration Tests', () => {
       expect(isValid).toBe(false)
     } catch (error) {
       expect(error).toBeDefined()
-      console.log('✓ Attack prevented:', error.message)
+      console.log(' Attack prevented:', error.message)
     }
   })
 })
@@ -325,7 +325,7 @@ describe('Escrow Property Tests', () => {
       expect(lockingScript.chunks.length).toBeGreaterThan(0)
     }
 
-    console.log(`✓ Tested ${iterations} random key combinations`)
+    console.log(` Tested ${iterations} random key combinations`)
   })
 
   it('should handle all timeout values', () => {
@@ -356,7 +356,7 @@ describe('Escrow Property Tests', () => {
       expect(lockingScript).toBeDefined()
     }
 
-    console.log(`✓ Tested ${testBlocks.length} timeout values`)
+    console.log(` Tested ${testBlocks.length} timeout values`)
   })
 })
 ```
@@ -583,12 +583,12 @@ const auditReport = auditor.audit(myLockingScript)
 
 if (!auditReport.passed) {
   console.error('Security audit failed:')
-  auditReport.errors.forEach(err => console.error('  ✗', err))
+  auditReport.errors.forEach(err => console.error('  ', err))
 }
 
 if (auditReport.warnings.length > 0) {
   console.warn('Security warnings:')
-  auditReport.warnings.forEach(warn => console.warn('  ⚠', warn))
+  auditReport.warnings.forEach(warn => console.warn('  ', warn))
 }
 ```
 
@@ -691,7 +691,7 @@ async function deployToMainnet(
   }
 
   if (audit.warnings.length > 0) {
-    console.warn('⚠ Security warnings:')
+    console.warn(' Security warnings:')
     audit.warnings.forEach(w => console.warn('  ', w))
   }
 
@@ -709,7 +709,7 @@ async function deployToMainnet(
 
   // Safety check 4: User confirmation
   if (config.requireConfirmation) {
-    console.log('\n⚠ MAINNET DEPLOYMENT')
+    console.log('\n MAINNET DEPLOYMENT')
     console.log('Estimated fee:', estimatedFee, 'satoshis')
     console.log('Script size:', template.lock(/* params */).toArray().length, 'bytes')
 
@@ -723,7 +723,7 @@ async function deployToMainnet(
   const tx = buildTransaction(template)
   const result = await tx.broadcast()
 
-  console.log('✓ Deployed to mainnet')
+  console.log(' Deployed to mainnet')
   console.log('  TXID:', result.txid)
   console.log('  Explorer:', `https://whatsonchain.com/tx/${result.txid}`)
 
@@ -791,7 +791,7 @@ class DeploymentChecklist {
     console.log('\nChecklist Results:')
     let allPassed = true
     for (const [check, passed] of this.checks) {
-      console.log(passed ? '✓' : '✗', check)
+      console.log(passed ? '' : '', check)
       if (!passed) allPassed = false
     }
 
@@ -803,7 +803,7 @@ class DeploymentChecklist {
       const result = await fn()
       this.checks.set(name, result)
     } catch (error) {
-      console.error(`  ✗ ${name}:`, error.message)
+      console.error(`   ${name}:`, error.message)
       this.checks.set(name, false)
     }
   }
@@ -924,7 +924,7 @@ class ContractMonitor {
   }
 
   private alert(message: string): void {
-    console.error('🚨 ALERT:', message)
+    console.error(' ALERT:', message)
     // Send notification (email, SMS, webhook, etc.)
   }
 }

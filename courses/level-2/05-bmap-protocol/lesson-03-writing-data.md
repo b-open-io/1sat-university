@@ -844,4 +844,4 @@ In the next lesson, we'll learn how to query and retrieve BMAP data using indexe
 
 ---
 
-💡 **Pro Tip**: Always test with small amounts first. Start with simple text, then move to larger files once you're confident in your implementation.
+ **Pro Tip**: Always test with small amounts first. Start with simple text, then move to larger files once you're confident in your implementation.

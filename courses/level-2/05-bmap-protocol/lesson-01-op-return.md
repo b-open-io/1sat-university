@@ -53,10 +53,10 @@ The `OP_FALSE OP_RETURN` pattern (also called "false return") is important:
 
 ```javascript
 // Without OP_FALSE - script fails immediately
-[OP_RETURN, "data"]  // ❌ Fails, data never pushed
+[OP_RETURN, "data"]  //  Fails, data never pushed
 
 // With OP_FALSE - data gets pushed before failure
-[OP_FALSE, OP_RETURN, "data"]  // ✅ Data accessible in script
+[OP_FALSE, OP_RETURN, "data"]  //  Data accessible in script
 ```
 
 **Technical reason**: When OP_RETURN executes, it immediately marks the script as invalid. OP_FALSE ensures the data chunks get pushed to the stack before the script fails, making them accessible for indexing.

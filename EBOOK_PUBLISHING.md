@@ -745,7 +745,7 @@ build_volume() {
       ;;
   esac
 
-  log "✓ Build complete for $volume_id"
+  log " Build complete for $volume_id"
 }
 
 build_pdf() {
@@ -770,7 +770,7 @@ build_pdf() {
     --variable=colorlinks:true \
     --output="$OUTPUT_DIR/$volume_id.pdf"
 
-  log "✓ PDF created: $OUTPUT_DIR/$volume_id.pdf"
+  log " PDF created: $OUTPUT_DIR/$volume_id.pdf"
 }
 
 build_epub() {
@@ -799,7 +799,7 @@ build_epub() {
     epubcheck "$OUTPUT_DIR/$volume_id.epub" || warn "EPUB validation warnings"
   fi
 
-  log "✓ EPUB created: $OUTPUT_DIR/$volume_id.epub"
+  log " EPUB created: $OUTPUT_DIR/$volume_id.epub"
 }
 
 build_mobi() {
@@ -824,7 +824,7 @@ build_mobi() {
     return 1
   fi
 
-  log "✓ MOBI created: $OUTPUT_DIR/$volume_id.mobi"
+  log " MOBI created: $OUTPUT_DIR/$volume_id.mobi"
 }
 
 build_html() {
@@ -846,7 +846,7 @@ build_html() {
     --self-contained \
     --output="$OUTPUT_DIR/$volume_id.html"
 
-  log "✓ HTML created: $OUTPUT_DIR/$volume_id.html"
+  log " HTML created: $OUTPUT_DIR/$volume_id.html"
 }
 
 # Main execution
@@ -958,8 +958,8 @@ async function assembleVolume(manifestPath, outputPath) {
   // Write combined file
   const output = combined.join('')
   await writeFile(outputPath, output, 'utf-8')
-  console.log(`✓ Assembled ${combined.length} sections`)
-  console.log(`✓ Output: ${outputPath}`)
+  console.log(` Assembled ${combined.length} sections`)
+  console.log(` Output: ${outputPath}`)
 }
 
 await assembleVolume(values.manifest, values.output)

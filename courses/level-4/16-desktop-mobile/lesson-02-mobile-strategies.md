@@ -543,7 +543,7 @@ export function WalletDashboard({ wallet }: { wallet: WalletData }) {
                 </div>
                 <div className="tx-address">{tx.address}</div>
                 <div className="tx-status">
-                  {tx.confirmed ? '✓ Confirmed' : '⏳ Pending'}
+                  {tx.confirmed ? ' Confirmed' : '⏳ Pending'}
                 </div>
               </div>
             ))}
@@ -871,7 +871,7 @@ export function WalletScreen() {
         <View style={styles.securityRow}>
           <Text>Biometric Protection</Text>
           <Text style={styles.securityStatus}>
-            {wallet.hasPrivateKey ? '✓ Enabled' : '✗ Disabled'}
+            {wallet.hasPrivateKey ? ' Enabled' : ' Disabled'}
           </Text>
         </View>
       </View>
@@ -988,7 +988,7 @@ end
 | Performance | ⭐⭐⭐ | ⭐⭐⭐⭐ | ⭐⭐⭐⭐⭐ |
 | Offline Support | ⭐⭐⭐⭐ | ⭐⭐⭐⭐⭐ | ⭐⭐⭐⭐⭐ |
 | Secure Storage | ⭐⭐ | ⭐⭐⭐⭐⭐ | ⭐⭐⭐⭐⭐ |
-| App Store | ✗ | ✓ | ✓ |
+| App Store |  |  |  |
 | Install Size | ~2MB | ~25MB | ~15MB |
 | Hardware Access | ⭐ | ⭐⭐⭐⭐ | ⭐⭐⭐⭐⭐ |
 | Code Sharing | ⭐⭐⭐⭐⭐ | ⭐⭐⭐⭐ | ⭐ |

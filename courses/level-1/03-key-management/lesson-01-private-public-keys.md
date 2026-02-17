@@ -398,32 +398,32 @@ keyPairs.forEach((pair, index) => {
 
 **Question 1**: What is the size of a private key in Bitcoin?
 - A) 128 bits
-- B) 256 bits ✓
+- B) 256 bits 
 - C) 512 bits
 - D) 1024 bits
 
 **Question 2**: Can you derive a private key from a public key?
 - A) Yes, it's easy
 - B) Yes, but it's slow
-- C) No, it's computationally infeasible ✓
+- C) No, it's computationally infeasible 
 - D) Only with quantum computers
 
 **Question 3**: What does a compressed public key start with?
 - A) 00 or 01
-- B) 02 or 03 ✓
+- B) 02 or 03 
 - C) 04 or 05
 - D) 0x or 0y
 
 **Question 4**: What should you use to generate private keys?
 - A) Math.random()
 - B) Date.now()
-- C) Cryptographically secure random generator ✓
+- C) Cryptographically secure random generator 
 - D) Your favorite number
 
 **Question 5**: How many possible private keys exist (approximately)?
 - A) 2^128
 - B) 2^192
-- C) 2^256 ✓
+- C) 2^256 
 - D) Infinite
 
 ## Key Takeaways

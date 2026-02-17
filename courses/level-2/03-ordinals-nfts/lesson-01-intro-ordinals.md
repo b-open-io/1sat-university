@@ -34,10 +34,10 @@ Most NFT systems have critical flaws:
 ```
 
 **Problems:**
-- 🔗 **Link rot**: URLs can break
-- 🏢 **Centralization**: Dependent on external servers
-- 💸 **Additional costs**: Hosting and maintenance
-- 🔒 **Censorship**: Content can be removed
+-  **Link rot**: URLs can break
+-  **Centralization**: Dependent on external servers
+-  **Additional costs**: Hosting and maintenance
+-  **Censorship**: Content can be removed
 
 ## The 1Sat Ordinals Solution
 
@@ -66,10 +66,10 @@ Most NFT systems have critical flaws:
 ```
 
 **Advantages:**
-- ✅ **Immutable**: Data can't be changed or deleted
-- ✅ **Self-contained**: No external dependencies
-- ✅ **Timestamped**: Blockchain provides proof of creation time
-- ✅ **Transferable**: Ownership transfers with the UTXO
+-  **Immutable**: Data can't be changed or deleted
+-  **Self-contained**: No external dependencies
+-  **Timestamped**: Blockchain provides proof of creation time
+-  **Transferable**: Ownership transfers with the UTXO
 
 ## Ordinal Theory Basics
 

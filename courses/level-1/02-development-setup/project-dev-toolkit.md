@@ -301,21 +301,21 @@ export class Formatter {
    * Format success message
    */
   static success(message: string): string {
-    return `✅ ${message}`;
+    return ` ${message}`;
   }
 
   /**
    * Format error message
    */
   static error(message: string): string {
-    return `❌ ${message}`;
+    return ` ${message}`;
   }
 
   /**
    * Format info message
    */
   static info(message: string): string {
-    return `ℹ️  ${message}`;
+    return `ℹ  ${message}`;
   }
 }
 ```
@@ -575,7 +575,7 @@ switch (command) {
   case 'import': {
     const key = args[1];
     if (!key) {
-      console.error('❌ Error: Key required\nUsage: bsv-toolkit import <key>');
+      console.error(' Error: Key required\nUsage: bsv-toolkit import <key>');
       process.exit(1);
     }
     ImportCommand.execute(key, reveal);
@@ -587,12 +587,12 @@ switch (command) {
     const format = args[2] as 'wif' | 'hex';
 
     if (!key || !format) {
-      console.error('❌ Error: Key and format required\nUsage: bsv-toolkit convert <key> <format>');
+      console.error(' Error: Key and format required\nUsage: bsv-toolkit convert <key> <format>');
       process.exit(1);
     }
 
     if (format !== 'wif' && format !== 'hex') {
-      console.error('❌ Error: Format must be "wif" or "hex"');
+      console.error(' Error: Format must be "wif" or "hex"');
       process.exit(1);
     }
 
@@ -606,7 +606,7 @@ switch (command) {
     break;
 
   default:
-    console.error(`❌ Unknown command: ${command}`);
+    console.error(` Unknown command: ${command}`);
     displayHelp();
     process.exit(1);
 }
@@ -720,15 +720,15 @@ bun src/cli.ts convert abc123... wif
 
 ### Required Files
 
-1. ✅ Complete source code in `src/` directory
-2. ✅ Tests in `tests/` directory
-3. ✅ `README.md` with:
+1.  Complete source code in `src/` directory
+2.  Tests in `tests/` directory
+3.  `README.md` with:
    - Project description
    - Installation instructions
    - Usage examples
    - Command reference
-4. ✅ `package.json` with scripts
-5. ✅ Working CLI tool
+4.  `package.json` with scripts
+5.  Working CLI tool
 
 ### Optional Enhancements
 

@@ -260,13 +260,13 @@ BAP enables:
 
 | Feature | BAP | OAuth/SSO | DIDs | Traditional PKI |
 |---------|-----|-----------|------|-----------------|
-| Decentralized | ✅ | ❌ | ✅ | ❌ |
-| On-chain | ✅ | ❌ | Varies | ❌ |
-| Self-sovereign | ✅ | ❌ | ✅ | ❌ |
-| Low cost | ✅ | ❌ | Varies | ✅ |
-| Scalable | ✅ | ✅ | ❌ | ✅ |
-| Permanent | ✅ | ❌ | Varies | ❌ |
-| Bitcoin native | ✅ | ❌ | ❌ | ❌ |
+| Decentralized |  |  |  |  |
+| On-chain |  |  | Varies |  |
+| Self-sovereign |  |  |  |  |
+| Low cost |  |  | Varies |  |
+| Scalable |  |  |  |  |
+| Permanent |  |  | Varies |  |
+| Bitcoin native |  |  |  |  |
 
 ## Use Cases
 

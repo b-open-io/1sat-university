@@ -532,32 +532,32 @@ wallet.displayStructure()
 
 **Question 1**: What does HD stand for in HD Wallet?
 - A) High Definition
-- B) Hierarchical Deterministic ✓
+- B) Hierarchical Deterministic 
 - C) Hard Drive
 - D) Hashed Distribution
 
 **Question 2**: What is the main benefit of HD wallets?
 - A) Faster transactions
 - B) Lower fees
-- C) Single backup for all keys ✓
+- C) Single backup for all keys 
 - D) Better encryption
 
 **Question 3**: In BIP44 path m/44'/0'/0'/0/5, what does the 5 represent?
 - A) Account index
 - B) Coin type
 - C) Change chain
-- D) Address index ✓
+- D) Address index 
 
 **Question 4**: What's the difference between hardened and non-hardened derivation?
 - A) Hardened uses 512-bit keys
-- B) Hardened requires parent private key ✓
+- B) Hardened requires parent private key 
 - C) Non-hardened is more secure
 - D) There is no difference
 
 **Question 5**: What can you derive from an extended public key (xpub)?
 - A) Parent private key
 - B) Child private keys
-- C) Child public keys ✓
+- C) Child public keys 
 - D) Master seed
 
 ## Key Takeaways

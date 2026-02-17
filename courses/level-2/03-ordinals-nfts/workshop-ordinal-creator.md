@@ -375,7 +375,7 @@ export class CLI {
   async start() {
     console.clear();
     console.log(`
-🔥 1Sat Ordinal Creator CLI🔥\n`);
+ 1Sat Ordinal Creator CLI\n`);
     
     // Show wallet info
     await this.showWalletInfo();
@@ -571,7 +571,7 @@ Add to your `package.json`:
 
 Create `examples/sample.txt`:
 ```
-Hello from 1Sat University! 🎓
+Hello from 1Sat University! 
 
 This is my first ordinal inscription created during the workshop.
 
@@ -606,7 +606,7 @@ Create `examples/sample.html`:
 </head>
 <body>
     <div class="ordinal">
-        <h1>🎓 1Sat University</h1>
+        <h1> 1Sat University</h1>
         <p>Interactive HTML Ordinal</p>
         <button onclick="alert('Hello from the blockchain!')">Click Me!</button>
     </div>
@@ -644,7 +644,7 @@ export function showProgress(message: string) {
 }
 
 export function progressComplete() {
-  console.log(chalk.green('✓'));
+  console.log(chalk.green(''));
 }
 ```
 

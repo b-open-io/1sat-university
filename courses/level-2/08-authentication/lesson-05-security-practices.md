@@ -732,7 +732,7 @@ app.use('/api/*', async (c, next) => {
 ### Essential Security Measures
 
 ```typescript
-// ✅ Security Checklist
+//  Security Checklist
 
 const productionSecurityChecklist = {
   transport: {

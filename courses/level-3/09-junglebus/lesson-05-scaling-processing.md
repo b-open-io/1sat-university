@@ -19,7 +19,7 @@ After this lesson, you will:
 ### Single-threaded Bottlenecks
 
 ```typescript
-// ❌ This won't scale
+//  This won't scale
 source.onmessage = async (event) => {
   const data = JSON.parse(event.data)
   await processTransaction(data) // Blocks next transaction
@@ -184,11 +184,11 @@ const transactionWorker = new Worker(
 )
 
 transactionWorker.on('completed', (job) => {
-  console.log(`✓ Processed ${job.returnvalue.txid}`)
+  console.log(` Processed ${job.returnvalue.txid}`)
 })
 
 transactionWorker.on('failed', (job, err) => {
-  console.error(`✗ Failed ${job?.data?.transaction?.h}:`, err.message)
+  console.error(` Failed ${job?.data?.transaction?.h}:`, err.message)
 })
 
 transactionWorker.on('error', (err) => {

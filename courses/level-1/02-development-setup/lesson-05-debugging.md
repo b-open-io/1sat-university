@@ -116,10 +116,10 @@ async function signTransactionSafely(
 ): Promise<boolean> {
   try {
     await tx.sign();
-    console.log('✅ Transaction signed successfully');
+    console.log(' Transaction signed successfully');
     return true;
   } catch (error) {
-    console.error('❌ Signing failed:', error);
+    console.error(' Signing failed:', error);
 
     // Debug information
     console.log('Debug Info:');
@@ -212,13 +212,13 @@ function debugKeyGeneration(): void {
   console.log('=== Starting key generation ===');
 
   const privateKey = PrivateKey.fromRandom();
-  console.log('✓ Private key generated');
+  console.log(' Private key generated');
 
   const publicKey = privateKey.toPublicKey();
-  console.log('✓ Public key derived');
+  console.log(' Public key derived');
 
   const address = publicKey.toAddress();
-  console.log('✓ Address created');
+  console.log(' Address created');
 
   console.log('\nResults:');
   console.log('  Private Key:', privateKey.toWif());
@@ -253,10 +253,10 @@ class Logger {
     this.logs.push(entry);
 
     const emoji = {
-      info: 'ℹ️',
-      warn: '⚠️',
-      error: '❌',
-      debug: '🐛'
+      info: 'ℹ',
+      warn: '',
+      error: '',
+      debug: ''
     }[level];
 
     console.log(`${emoji} [${entry.timestamp}] ${message}`);
@@ -304,7 +304,7 @@ logger.debug('Key details', {
 import { Transaction } from '@bsv/sdk';
 
 function debugTransaction(tx: Transaction): void {
-  console.log('\n🔍 Transaction Debug Info');
+  console.log('\n Transaction Debug Info');
   console.log('========================');
 
   try {
@@ -435,7 +435,7 @@ async function inspectTransaction(txid: string): Promise<void> {
     const response = await fetch(url);
     const data = await response.json();
 
-    console.log('\n📋 Transaction Details');
+    console.log('\n Transaction Details');
     console.log('=====================');
     console.log('TxID:', data.txid);
     console.log('Block Height:', data.blockheight || 'Unconfirmed');
@@ -474,7 +474,7 @@ import { Transaction } from '@bsv/sdk';
  * Detailed transaction inspection
  */
 function inspectTransactionLocally(tx: Transaction): void {
-  console.log('\n🔬 Detailed Transaction Inspection');
+  console.log('\n Detailed Transaction Inspection');
   console.log('==================================');
 
   try {
@@ -703,7 +703,7 @@ import { Transaction, PrivateKey } from '@bsv/sdk';
 
 export class DebugHelper {
   static inspectKey(privateKey: PrivateKey): void {
-    console.log('\n🔑 Key Inspection');
+    console.log('\n Key Inspection');
     console.log('================');
     console.log('Private Key (WIF):', privateKey.toWif());
     console.log('Private Key (Hex):', privateKey.toHex());
@@ -713,7 +713,7 @@ export class DebugHelper {
   }
 
   static inspectTransaction(tx: Transaction): void {
-    console.log('\n📝 Transaction Inspection');
+    console.log('\n Transaction Inspection');
     console.log('========================');
 
     try {
@@ -729,7 +729,7 @@ export class DebugHelper {
   }
 
   static logError(error: unknown): void {
-    console.error('\n❌ Error Details');
+    console.error('\n Error Details');
     console.error('===============');
 
     if (error instanceof Error) {

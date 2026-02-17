@@ -234,7 +234,7 @@ function deriveIdentityBIP32(
 }
 ```
 
-## 🔒 Encryption Key Derivation
+##  Encryption Key Derivation
 
 BAP also supports deriving encryption keys for secure communications:
 
@@ -295,7 +295,7 @@ function deriveFromSeed(masterKey: PrivateKey, seed: string): PrivateKey {
 const appIdentity = deriveFromSeed(masterKey, 'my-app:user123')
 ```
 
-## 🧪 Hands-On Exercise
+##  Hands-On Exercise
 
 ### Exercise 1: Derive Multiple Identities
 
@@ -359,9 +359,9 @@ function verifyDeterministicDerivation(masterWif: string) {
 
   console.log('First derivation:', identity1.address)
   console.log('Second derivation:', identity2.address)
-  console.log('Match:', identity1.address === identity2.address ? '✅' : '❌')
+  console.log('Match:', identity1.address === identity2.address ? '' : '')
   console.log('Keys identical:',
-    identity1.signingKey.toWif() === identity2.signingKey.toWif() ? '✅' : '❌'
+    identity1.signingKey.toWif() === identity2.signingKey.toWif() ? '' : ''
   )
 
   return identity1.address === identity2.address
@@ -443,4 +443,4 @@ In the next lesson, we'll use these derived keys to create actual BAP identities
 
 ---
 
-💡 **Key Takeaway**: BAP's two-level key derivation enables self-sovereign identity with support for multiple personas, secure rotation, and cryptographic proof of ownership. Understanding this foundation is critical for implementing BAP correctly.
+ **Key Takeaway**: BAP's two-level key derivation enables self-sovereign identity with support for multiple personas, secure rotation, and cryptographic proof of ownership. Understanding this foundation is critical for implementing BAP correctly.

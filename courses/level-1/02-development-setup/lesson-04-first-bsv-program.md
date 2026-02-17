@@ -123,7 +123,7 @@ export function displayKeyInfo(privateKey: PrivateKey): void {
   const publicKey = privateKey.toPublicKey();
   const address = publicKey.toAddress();
 
-  console.log('\n🔑 Key Information');
+  console.log('\n Key Information');
   console.log('==================');
   console.log(`Private Key (WIF):  ${privateKey.toWif()}`);
   console.log(`Private Key (Hex):  ${privateKey.toHex()}`);
@@ -193,7 +193,7 @@ bun test-keys.ts
 ```
 Generating new key...
 
-🔑 Key Information
+ Key Information
 ==================
 Private Key (WIF):  L5EZftvrYaSqqg8KNCWxkfqbhSgvQqKz3NTdNzVHKhxJAhDGrKQE
 Private Key (Hex):  e09c6f93e4f3c1f8b6d8a7c5e4f2a9b8c7d6e5f4a3b2c1d0e9f8
@@ -252,7 +252,7 @@ export function formatAddress(address: string): string {
  * Display address information
  */
 export function displayAddressInfo(address: string): void {
-  console.log('\n📍 Address Information');
+  console.log('\n Address Information');
   console.log('=====================');
   console.log(`Full Address:    ${address}`);
   console.log(`Formatted:       ${formatAddress(address)}`);
@@ -322,7 +322,7 @@ export function createSimpleTransaction(
   // Note: This is a demonstration of transaction structure
   // A real transaction needs actual UTXOs to spend
 
-  console.log('\n🔨 Building Transaction');
+  console.log('\n Building Transaction');
   console.log('======================');
   console.log(`Recipient: ${recipientAddress}`);
   console.log(`Amount: ${amountSatoshis} satoshis`);
@@ -335,7 +335,7 @@ export function createSimpleTransaction(
  * Display transaction information
  */
 export function displayTransactionInfo(tx: Transaction): void {
-  console.log('\n📝 Transaction Information');
+  console.log('\n Transaction Information');
   console.log('=========================');
 
   try {
@@ -365,7 +365,7 @@ export function displayFeeInfo(txSizeBytes: number): void {
   const fee = calculateFee(txSizeBytes);
   const feeUSD = (fee / 100000000) * 50; // Assuming $50/BSV
 
-  console.log('\n💰 Fee Information');
+  console.log('\n Fee Information');
   console.log('=================');
   console.log(`Transaction Size: ${txSizeBytes} bytes`);
   console.log(`Fee Rate: 50 sat/byte`);
@@ -415,7 +415,7 @@ function main() {
   displayFeeInfo(typicalTxSize);
 
   // Step 4: Security reminder
-  console.log('\n⚠️  Security Reminder');
+  console.log('\n  Security Reminder');
   console.log('════════════════════');
   console.log('• Never share your private key');
   console.log('• Always back up your keys securely');
@@ -424,7 +424,7 @@ function main() {
   console.log('════════════════════\n');
 
   // Step 5: Next steps
-  console.log('✅ Complete');
+  console.log(' Complete');
   console.log('You have:');
   console.log('  • Generated a cryptographic keypair');
   console.log('  • Derived a BSV address');
@@ -475,7 +475,7 @@ bun start
 
 Step 1: Generating cryptographic keypair...
 
-🔑 Key Information
+ Key Information
 ==================
 Private Key (WIF):  L5EZftvrYaSqqg8KNCWxkfqbhSgvQqKz3NTdNzVHKhxJAhDGrKQE
 Private Key (Hex):  e09c6f93e4f3c1f8b6d8a7c5e4f2a9b8c7d6e5f4a3b2c1d0e9f8
@@ -485,7 +485,7 @@ Address:            1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa
 
 Step 2: Deriving BSV address...
 
-📍 Address Information
+ Address Information
 =====================
 Full Address:    1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa
 Formatted:       1A1zP1eP...v7DivfNa
@@ -496,7 +496,7 @@ Network:         Mainnet
 
 Step 3: Understanding transaction fees...
 
-💰 Fee Information
+ Fee Information
 =================
 Transaction Size: 250 bytes
 Fee Rate: 50 sat/byte
@@ -505,7 +505,7 @@ Fee (BSV): 0.00012500 BSV
 Fee (USD): $0.0063
 =================
 
-⚠️  Security Reminder
+  Security Reminder
 ════════════════════
 • Never share your private key
 • Always back up your keys securely
@@ -513,7 +513,7 @@ Fee (USD): $0.0063
 • Test with small amounts first
 ════════════════════
 
-✅ Congratulations!
+ Congratulations!
 You have successfully:
   • Generated a cryptographic keypair
   • Derived a BSV address
@@ -553,7 +553,7 @@ async function saveKey(privateKey: PrivateKey, label: string): Promise<void> {
     JSON.stringify(keyStore, null, 2)
   );
 
-  console.log(`✅ Key saved to ${label}.json`);
+  console.log(` Key saved to ${label}.json`);
 }
 
 async function loadKey(filename: string): Promise<PrivateKey> {
@@ -591,7 +591,7 @@ function calculateFeesForDifferentSizes(): void {
   const sizes = [250, 500, 1000, 5000];
   const rates = [10, 50, 100];
 
-  console.log('\n📊 Fee Comparison Table');
+  console.log('\n Fee Comparison Table');
   console.log('======================\n');
   console.log('Size (bytes) | 10 sat/b | 50 sat/b | 100 sat/b');
   console.log('-------------|----------|----------|----------');

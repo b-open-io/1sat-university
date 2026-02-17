@@ -506,7 +506,7 @@ const verifyTransfer = async (
     return false
   }
 
-  console.log('✓ Transfer verified')
+  console.log(' Transfer verified')
   return true
 }
 
@@ -716,7 +716,7 @@ const robustTransfer = async (
       const result = await tx.broadcast(oneSatBroadcaster())
 
       if (result.status === 'success') {
-        console.log('✓ Transfer successful')
+        console.log(' Transfer successful')
         console.log('TXID:', result.txid)
         return result
       } else {

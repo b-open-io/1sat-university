@@ -483,7 +483,7 @@ const runTokenWorkflow = async () => {
   })
 
   const deployResult = await deployTx.broadcast(oneSatBroadcaster())
-  console.log(`✓ Token deployed: ${tokenId}`)
+  console.log(` Token deployed: ${tokenId}`)
   console.log(`  TXID: ${deployResult.txid}`)
 
   // Wait for confirmation
@@ -501,7 +501,7 @@ const runTokenWorkflow = async () => {
     (sum, utxo) => sum + (utxo.amt || 0),
     0
   )
-  console.log(`✓ Balance: ${balance} TEST tokens`)
+  console.log(` Balance: ${balance} TEST tokens`)
 
   // 4. Transfer Tokens
   console.log('\n3. Transferring tokens...')
@@ -522,7 +522,7 @@ const runTokenWorkflow = async () => {
   })
 
   const transferResult = await transferTx.broadcast(oneSatBroadcaster())
-  console.log(`✓ Transferred 100,000 TEST tokens`)
+  console.log(` Transferred 100,000 TEST tokens`)
   console.log(`  TXID: ${transferResult.txid}`)
 
   // 5. Verify Final Balance
@@ -539,7 +539,7 @@ const runTokenWorkflow = async () => {
     0
   )
   console.log(`\n4. Final balance: ${finalBalance} TEST tokens`)
-  console.log('✓ Workflow complete!')
+  console.log(' Workflow complete!')
 }
 
 runTokenWorkflow().catch(console.error)

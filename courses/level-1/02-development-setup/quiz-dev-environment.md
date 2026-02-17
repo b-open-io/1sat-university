@@ -416,9 +416,9 @@ Count your correct answers and compare to the scoring guide above.
 
 ## Next Steps
 
-✅ **Passed the quiz?** Great! Continue to the Module 2 Project: BSV Developer Toolkit
+ **Passed the quiz?** Great! Continue to the Module 2 Project: BSV Developer Toolkit
 
-❌ **Need to review?** That's okay! Go back to specific lessons and retake the quiz when ready.
+ **Need to review?** That's okay! Go back to specific lessons and retake the quiz when ready.
 
 ---
 

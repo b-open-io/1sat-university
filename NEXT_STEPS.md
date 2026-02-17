@@ -32,7 +32,7 @@ This will gather all documentation, examples, and code from your repositories.
 
 ### Content Creation
 1. **Level 1 Completion**
-   - [ ] Module 1: Bitcoin Fundamentals ✓
+   - [ ] Module 1: Bitcoin Fundamentals 
    - [ ] Module 2: Development Environment
    - [ ] Module 3: Key Management 
    - [ ] Module 4: Transactions
@@ -266,10 +266,10 @@ Then open `resources/internal/INDEX.md` and see what treasures await!
 
 ---
 
-🎓 **Remember**: The best way to learn is to teach. By creating this course, you'll deepen your own understanding while helping others join the BSV revolution.
+ **Remember**: The best way to learn is to teach. By creating this course, you'll deepen your own understanding while helping others join the BSV revolution.
 
 **Questions?** Start documenting them - they'll become the FAQ section!
 
 **Excited?** Channel that energy into creating the first module!
 
-**Overwhelmed?** Take it one lesson at a time. You've got this! 🚀
+**Overwhelmed?** Take it one lesson at a time. You've got this! 

@@ -136,11 +136,11 @@ bot.on('message:text', async (ctx) => {
           )
 
           await ctx.reply(
-            `✅ Withdrawal successful!\n\nAmount: ${withdrawAmount} BSV\nTxID: \`${txid}\``,
+            ` Withdrawal successful!\n\nAmount: ${withdrawAmount} BSV\nTxID: \`${txid}\``,
             { parse_mode: 'Markdown' }
           )
         } catch (error) {
-          await ctx.reply(`❌ Withdrawal failed: ${error.message}`)
+          await ctx.reply(` Withdrawal failed: ${error.message}`)
         }
 
         // Reset session
@@ -229,11 +229,11 @@ async function withdrawConversation(conversation: MyConversation, ctx: MyContext
   try {
     const txid = await executeWithdrawal(ctx.from!.id.toString(), amount, address)
     await ctx.reply(
-      `✅ Withdrawal successful!\n\nTxID: \`${txid}\``,
+      ` Withdrawal successful!\n\nTxID: \`${txid}\``,
       { parse_mode: 'Markdown' }
     )
   } catch (error) {
-    await ctx.reply(`❌ Withdrawal failed: ${error.message}`)
+    await ctx.reply(` Withdrawal failed: ${error.message}`)
   }
 }
 
@@ -263,11 +263,11 @@ bot.command('wallet', async (ctx) => {
   const balance = await getBalance(userId)
 
   const keyboard = new InlineKeyboard()
-    .text('💰 Deposit', 'action_deposit')
-    .text('💸 Withdraw', 'action_withdraw').row()
-    .text('📊 Balance', 'action_balance')
-    .text('📜 History', 'action_history').row()
-    .text('❌ Close', 'action_close')
+    .text(' Deposit', 'action_deposit')
+    .text(' Withdraw', 'action_withdraw').row()
+    .text(' Balance', 'action_balance')
+    .text(' History', 'action_history').row()
+    .text(' Close', 'action_close')
 
   await ctx.reply(
     `BSV Wallet\n\nBalance: ${balance.toFixed(8)} BSV`,
@@ -327,7 +327,7 @@ async function handleBalanceCallback(ctx: Context): Promise<void> {
   const usdValue = balance * 50 // Simplified price
 
   await ctx.editMessageText(
-    `💰 Your Balance\n\n` +
+    ` Your Balance\n\n` +
     `BSV: ${balance.toFixed(8)}\n` +
     `USD: $${usdValue.toFixed(2)}`
   )
@@ -339,7 +339,7 @@ async function handleHistoryCallback(ctx: Context): Promise<void> {
   const userId = ctx.from!.id.toString()
   const history = getTransactionHistory(userId, 5)
 
-  let text = '📜 Recent Transactions\n\n'
+  let text = ' Recent Transactions\n\n'
 
   for (const tx of history) {
     const amount = tx.amount > 0 ? `+${tx.amount}` : tx.amount
@@ -389,7 +389,7 @@ bot.command('deposit', async (ctx) => {
 
   await ctx.replyWithPhoto(qrCode, {
     caption:
-      `💰 Deposit BSV\n\n` +
+      ` Deposit BSV\n\n` +
       `Address: \`${user.bsvAddress}\`\n\n` +
       `Scan QR code or copy address above.\n` +
       `Deposits are credited after 1 confirmation.`,
@@ -452,7 +452,7 @@ bot.command('tip', async (ctx) => {
     const recipientUsername = ctx.message.reply_to_message.from!.username || 'User'
 
     await ctx.reply(
-      `💸 @${tipperUsername} tipped @${recipientUsername} ${amount.toFixed(8)} BSV\n\n` +
+      ` @${tipperUsername} tipped @${recipientUsername} ${amount.toFixed(8)} BSV\n\n` +
       `TxID: \`${txid}\``,
       { parse_mode: 'Markdown' }
     )
@@ -479,7 +479,7 @@ Create persistent menus:
 import { Menu } from '@grammyjs/menu'
 
 const walletMenu = new Menu<MyContext>('wallet-menu')
-  .text('💰 Deposit', async (ctx) => {
+  .text(' Deposit', async (ctx) => {
     const userId = ctx.from!.id.toString()
     const user = getOrCreateUser(userId)
     const qrCode = await generateQRCode(user.bsvAddress)
@@ -489,14 +489,14 @@ const walletMenu = new Menu<MyContext>('wallet-menu')
       parse_mode: 'Markdown'
     })
   })
-  .text('💸 Withdraw', async (ctx) => {
+  .text(' Withdraw', async (ctx) => {
     await ctx.conversation.enter('withdrawConversation')
   }).row()
-  .text('📊 Balance', async (ctx) => {
+  .text(' Balance', async (ctx) => {
     const balance = await getBalance(ctx.from!.id.toString())
     await ctx.reply(`Your balance: ${balance.toFixed(8)} BSV`)
   })
-  .text('📜 History', async (ctx) => {
+  .text(' History', async (ctx) => {
     const history = getTransactionHistory(ctx.from!.id.toString(), 5)
     let text = 'Recent transactions:\n\n'
 
@@ -506,7 +506,7 @@ const walletMenu = new Menu<MyContext>('wallet-menu')
 
     await ctx.reply(text)
   }).row()
-  .text('❌ Close', async (ctx) => {
+  .text(' Close', async (ctx) => {
     await ctx.deleteMessage()
   })
 

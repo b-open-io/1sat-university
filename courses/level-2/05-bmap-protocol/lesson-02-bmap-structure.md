@@ -666,4 +666,4 @@ In the next lesson, we'll put this knowledge into practice by writing data to Bi
 
 ---
 
-💡 **Pro Tip**: When designing your own protocols, always check BitcoinSchema.org first to see if a standard already exists. Reusing standards makes your data more discoverable!
+ **Pro Tip**: When designing your own protocols, always check BitcoinSchema.org first to see if a standard already exists. Reusing standards makes your data more discoverable!

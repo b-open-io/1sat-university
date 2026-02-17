@@ -20,7 +20,7 @@ This curriculum is organized from beginner to advanced levels, showing dependenc
 
 ## Curriculum Structure
 
-## 🟢 Level 1: Foundations (Beginner)
+##  Level 1: Foundations (Beginner)
 
 ### 1.1 Bitcoin Basics & Key Management
 **Projects**: `bit`, `bitcoin-auth`, `bitcoin-backup`
@@ -61,7 +61,7 @@ This curriculum is organized from beginner to advanced levels, showing dependenc
   - Use AI-assisted development tools
 - **Dependencies**: 1.1, 1.2
 
-## 🟡 Level 2: Data & Protocols (Intermediate)
+##  Level 2: Data & Protocols (Intermediate)
 
 ### 2.1 Bitcoin Data Protocols
 **Projects**: `bmap`, `go-bmap`, `bmap-api`
@@ -102,7 +102,7 @@ This curriculum is organized from beginner to advanced levels, showing dependenc
   - Build ordinal explorers
 - **Dependencies**: 2.1, advanced scripting
 
-## 🔴 Level 3: Advanced Services (Advanced)
+##  Level 3: Advanced Services (Advanced)
 
 ### 3.1 Real-time Data Processing
 **Projects**: `go-junglebus`, `1sat-api`
@@ -143,7 +143,7 @@ This curriculum is organized from beginner to advanced levels, showing dependenc
   - Create trustless systems
 - **Dependencies**: All previous levels
 
-## 🟣 Level 4: Production Applications (Expert)
+##  Level 4: Production Applications (Expert)
 
 ### 4.1 Full-Stack Applications
 **Projects**: `1sat-discord-bot`, `bitcoin-auth-pwa`, `tonicpow-website`

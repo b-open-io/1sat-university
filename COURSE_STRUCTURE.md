@@ -213,14 +213,14 @@ Extended project deadlines
 ## Support Structure
 
 ### For Each Module
-- 📹 Video lectures (2-3 hours)
-- 📝 Written tutorials
-- 💻 Code examples
-- 🎯 Hands-on exercises
-- ❓ Quiz questions
-- 🛠️ Project templates
-- 🗣️ Discord channel
-- 👨‍🏫 Office hours
+-  Video lectures (2-3 hours)
+-  Written tutorials
+-  Code examples
+-  Hands-on exercises
+-  Quiz questions
+-  Project templates
+-  Discord channel
+-  Office hours
 
 ### Community Resources
 - **Discord Server**: 24/7 support
@@ -273,6 +273,6 @@ Extended project deadlines
 
 **Ready to start your journey?**
 
-🚀 The path from Bitcoin basics to production applications awaits!
+ The path from Bitcoin basics to production applications awaits!
 
 Each level builds on the previous one, ensuring you have a solid foundation before moving to advanced topics. By the end, you'll be ready to build anything on BSV.

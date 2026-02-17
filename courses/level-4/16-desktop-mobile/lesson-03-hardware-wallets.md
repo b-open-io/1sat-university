@@ -843,32 +843,32 @@ export function HardwareTransactionFlow({
     [TransactionStep.PREPARING]: {
       title: 'Preparing Transaction',
       message: 'Building transaction details...',
-      icon: '⚙️'
+      icon: ''
     },
     [TransactionStep.REVIEW_ON_DEVICE]: {
       title: 'Review on Device',
       message: 'Please review the transaction on your Ledger and confirm by pressing both buttons.',
-      icon: '🔍'
+      icon: ''
     },
     [TransactionStep.SIGNING]: {
       title: 'Signing Transaction',
       message: 'Obtaining signature from hardware wallet...',
-      icon: '✍️'
+      icon: ''
     },
     [TransactionStep.BROADCASTING]: {
       title: 'Broadcasting Transaction',
       message: 'Sending transaction to the network...',
-      icon: '📡'
+      icon: ''
     },
     [TransactionStep.COMPLETE]: {
       title: 'Transaction Complete',
       message: 'Your transaction has been successfully broadcast!',
-      icon: '✅'
+      icon: ''
     },
     [TransactionStep.ERROR]: {
       title: 'Transaction Failed',
       message: error,
-      icon: '❌'
+      icon: ''
     }
   }
 

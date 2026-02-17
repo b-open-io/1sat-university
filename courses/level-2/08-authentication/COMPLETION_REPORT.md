@@ -151,19 +151,19 @@ Production-grade security implementation.
 ## Alignment with Syllabus
 
 ### Week 8 Requirements (SYLLABUS.md)
-- ✅ Day 1: Message Signing and Verification
-- ✅ Day 2: Session Management
-- ✅ Day 3: OAuth Integration
-- ✅ Day 4: Multi-device Support
-- ✅ Day 5: Security Best Practices
-- ✅ Weekend Project: Build bitcoin-auth into a Web App
+-  Day 1: Message Signing and Verification
+-  Day 2: Session Management
+-  Day 3: OAuth Integration
+-  Day 4: Multi-device Support
+-  Day 5: Security Best Practices
+-  Weekend Project: Build bitcoin-auth into a Web App
 
 ### Module Objectives
-- ✅ Understand Bitcoin-based authentication
-- ✅ Implement secure session management
-- ✅ Integrate with OAuth flows
-- ✅ Build multi-device authentication
-- ✅ Apply production-grade security
+-  Understand Bitcoin-based authentication
+-  Implement secure session management
+-  Integrate with OAuth flows
+-  Build multi-device authentication
+-  Apply production-grade security
 
 ## Key Concepts Mastered
 
@@ -204,20 +204,20 @@ Production-grade security implementation.
 ## Validation and Testing
 
 ### Content Review
-- ✅ All code examples are syntactically correct
-- ✅ TypeScript types are accurate
-- ✅ API patterns follow best practices
-- ✅ Security considerations are documented
+-  All code examples are syntactically correct
+-  TypeScript types are accurate
+-  API patterns follow best practices
+-  Security considerations are documented
 
 ### Quiz Questions
-- ✅ Each lesson has 5 quiz questions
-- ✅ Questions test understanding, not memorization
-- ✅ Answers provided for self-assessment
+-  Each lesson has 5 quiz questions
+-  Questions test understanding, not memorization
+-  Answers provided for self-assessment
 
 ### Hands-On Exercises
-- ✅ Practical exercises in each lesson
-- ✅ Progressive difficulty
-- ✅ Solutions provided or clearly structured
+-  Practical exercises in each lesson
+-  Progressive difficulty
+-  Solutions provided or clearly structured
 
 ## Integration with Other Modules
 
@@ -260,11 +260,11 @@ Production-grade security implementation.
 - **Estimated Study Time**: 8-10 hours
 
 ### Coverage
-- ✅ All syllabus requirements met
-- ✅ Beginner to production-ready progression
-- ✅ Multiple framework examples (Hono, Next.js, React)
-- ✅ Security considerations throughout
-- ✅ Real-world integration patterns
+-  All syllabus requirements met
+-  Beginner to production-ready progression
+-  Multiple framework examples (Hono, Next.js, React)
+-  Security considerations throughout
+-  Real-world integration patterns
 
 ## Recommendations for Instructors
 
@@ -290,7 +290,7 @@ None. This is a new module (08-authentication) with no modifications to existing
 
 ---
 
-**Module Status**: ✅ Complete and ready for student use
+**Module Status**:  Complete and ready for student use
 
 **Estimated Completion Time**: 8-10 hours (matching syllabus)
 

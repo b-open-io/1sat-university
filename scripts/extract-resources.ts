@@ -125,11 +125,11 @@ async function extractFromRepo(repo: typeof REPOSITORIES[0]): Promise<ExtractedR
   const repoPath = join(SOURCE_ROOT, repo.name);
   
   if (!existsSync(repoPath)) {
-    console.warn(`⚠️  Repository not found: ${repo.name}`);
+    console.warn(`  Repository not found: ${repo.name}`);
     return resources;
   }
   
-  console.log(`📂 Extracting from ${repo.name}...`);
+  console.log(` Extracting from ${repo.name}...`);
   
   async function walkDir(dir: string): Promise<void> {
     const entries = await readdir(dir, { withFileTypes: true });
@@ -154,9 +154,9 @@ async function extractFromRepo(repo: typeof REPOSITORIES[0]): Promise<ExtractedR
             type: determineResourceType(relativePath),
           });
           
-          console.log(`  ✓ ${relativePath}`);
+          console.log(`   ${relativePath}`);
         } catch (error) {
-          console.error(`  ✗ Error reading ${relativePath}:`, error);
+          console.error(`   Error reading ${relativePath}:`, error);
         }
       }
     }
@@ -264,7 +264,7 @@ async function generateIndex(resources: ExtractedResource[]): Promise<void> {
 
 // Main execution
 async function main() {
-  console.log('🎓 1Sat University Resource Extractor');
+  console.log(' 1Sat University Resource Extractor');
   console.log('=====================================\n');
   
   const allResources: ExtractedResource[] = [];
@@ -282,13 +282,13 @@ async function main() {
       await saveResource(resource);
     }
     
-    console.log(`✓ Extracted ${resources.length} resources from ${repo.name}\n`);
+    console.log(` Extracted ${resources.length} resources from ${repo.name}\n`);
   }
   
   // Generate index
   await generateIndex(allResources);
   
-  console.log('\n🎉 Extraction complete!');
+  console.log('\n Extraction complete!');
   console.log(`Total resources extracted: ${allResources.length}`);
   console.log(`Output directory: ${OUTPUT_ROOT}`);
 }

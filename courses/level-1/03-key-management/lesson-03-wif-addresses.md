@@ -149,14 +149,14 @@ The 4-byte checksum catches transcription errors:
 // Valid WIF
 const validWif = 'L5EZftvrYaSudiozVRzTqLcHLNDoVn7H5HSfM9BAN6tMJX8oTWz6'
 const key1 = PrivateKey.fromWif(validWif)
-console.log('Valid:', key1) // ✓
+console.log('Valid:', key1) // 
 
 // Invalid WIF (changed one character)
 const invalidWif = 'L5EZftvrYaSudiozVRzTqLcHLNDoVn7H5HSfM9BAN6tMJX8oTWz7'
 try {
   const key2 = PrivateKey.fromWif(invalidWif)
 } catch (error) {
-  console.log('Checksum validation failed') // ✓ Caught the error!
+  console.log('Checksum validation failed') //  Caught the error!
 }
 ```
 
@@ -613,31 +613,31 @@ testInputs.forEach(input => {
 
 **Question 1**: What does WIF stand for?
 - A) Wallet Internet Format
-- B) Wallet Import Format ✓
+- B) Wallet Import Format 
 - C) Wallet Identification Format
 - D) Wide Integration Format
 
 **Question 2**: Why does Base58 exclude certain characters?
 - A) To save space
-- B) To avoid visual confusion ✓
+- B) To avoid visual confusion 
 - C) To make it more secure
 - D) For faster encoding
 
 **Question 3**: What does a mainnet P2PKH address start with?
 - A) 0
-- B) 1 ✓
+- B) 1 
 - C) 3
 - D) m
 
 **Question 4**: What is the purpose of the checksum in addresses?
 - A) Encrypt the address
-- B) Detect transcription errors ✓
+- B) Detect transcription errors 
 - C) Identify the network
 - D) Compress the data
 
 **Question 5**: How many bytes is a public key hash (PKH)?
 - A) 16 bytes
-- B) 20 bytes ✓
+- B) 20 bytes 
 - C) 32 bytes
 - D) 64 bytes
 

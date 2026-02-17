@@ -64,7 +64,7 @@ transform_epub(
 
 pdf-craft is designed for digitizing scanned books and legacy PDFs, not for creating ebooks from Markdown source. It processes documents **end-to-end locally** without network dependencies, focusing on OCR accuracy rather than publishing workflows.
 
-**Verdict**: ❌ Not applicable for Markdown-based curriculum publishing
+**Verdict**:  Not applicable for Markdown-based curriculum publishing
 
 ---
 
@@ -637,7 +637,7 @@ sphinx-build -b epub source/ build/
 | **Syntax Highlighting** | ⭐⭐⭐⭐⭐ | ⭐⭐⭐⭐ | ⭐⭐⭐⭐⭐ | ⭐⭐⭐⭐ | ⭐⭐⭐ | ⭐⭐⭐⭐ |
 | **TOC Generation** | ⭐⭐⭐⭐ | ⭐⭐⭐⭐⭐ | ⭐⭐⭐⭐⭐ | ⭐⭐⭐⭐⭐ | ⭐⭐⭐⭐ | ⭐⭐⭐⭐ |
 | **Multi-Format** | ⭐⭐⭐⭐⭐ | ⭐⭐⭐ | ⭐⭐⭐⭐⭐ | ⭐⭐⭐⭐ | ⭐⭐⭐⭐⭐ | ⭐⭐⭐ |
-| **Web Output** | ⭐⭐⭐ | ⭐⭐⭐⭐⭐ | ⭐⭐⭐⭐⭐ | ⭐⭐⭐⭐⭐ | ❌ | ⭐⭐⭐⭐⭐ |
+| **Web Output** | ⭐⭐⭐ | ⭐⭐⭐⭐⭐ | ⭐⭐⭐⭐⭐ | ⭐⭐⭐⭐⭐ |  | ⭐⭐⭐⭐⭐ |
 | **Customization** | ⭐⭐⭐⭐⭐ | ⭐⭐⭐ | ⭐⭐⭐⭐ | ⭐⭐⭐⭐ | ⭐⭐⭐⭐ | ⭐⭐⭐⭐ |
 | **Build Speed** | ⭐⭐⭐⭐ | ⭐⭐⭐⭐⭐ | ⭐⭐⭐ | ⭐⭐⭐⭐ | ⭐⭐⭐ | ⭐⭐⭐ |
 | **Dependencies** | Minimal | Rust | Medium | Node.js | Python | Python |

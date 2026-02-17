@@ -468,7 +468,7 @@ class ReorgHandler {
   }
 
   private async handleReorg(fromHeight: number) {
-    console.log(`⚠️  Reorg detected at height ${fromHeight}`)
+    console.log(`  Reorg detected at height ${fromHeight}`)
 
     // Rollback transactions from reorged blocks
     await pool.query('BEGIN')
@@ -496,7 +496,7 @@ class ReorgHandler {
 
       await pool.query('COMMIT')
 
-      console.log(`✓ Rolled back to height ${fromHeight - 1}`)
+      console.log(` Rolled back to height ${fromHeight - 1}`)
     } catch (error) {
       await pool.query('ROLLBACK')
       throw error
@@ -572,7 +572,7 @@ class CheckpointSync {
       'INSERT INTO sync_checkpoints (block_height, synced_at) VALUES ($1, NOW())',
       [blockHeight]
     )
-    console.log(`✓ Checkpoint saved at block ${blockHeight}`)
+    console.log(` Checkpoint saved at block ${blockHeight}`)
   }
 }
 ```

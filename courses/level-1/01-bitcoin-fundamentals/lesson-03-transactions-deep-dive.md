@@ -652,19 +652,19 @@ When you broadcast a transaction, nodes validate:
 // Error: Insufficient inputs
 Input total: 50,000 satoshis
 Output total: 75,000 satoshis
-❌ Transaction rejected
+ Transaction rejected
 
 // Error: Script failure
 Unlocking script doesn't satisfy locking script
-❌ Transaction rejected
+ Transaction rejected
 
 // Error: Double spend
 Input references UTXO already spent in blockchain
-❌ Transaction rejected
+ Transaction rejected
 
 // Error: Dust output
 Output of 100 satoshis (below 546 threshold)
-⚠️  May be rejected or not relayed
+  May be rejected or not relayed
 ```
 
 ## Hands-On Exercises

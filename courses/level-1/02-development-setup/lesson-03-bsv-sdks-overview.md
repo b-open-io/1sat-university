@@ -19,9 +19,9 @@ The BSV ecosystem offers official SDKs in multiple languages:
 
 | SDK | Language | Status | Best For |
 |-----|----------|--------|----------|
-| **@bsv/sdk** | TypeScript/JavaScript | ✅ Stable | Web apps, Node.js, Bun |
-| **go-sdk** | Go | ✅ Stable | Backend services, CLI tools |
-| **bsv-wasm** | Rust/WASM | 🟡 Beta | Browser, high performance |
+| **@bsv/sdk** | TypeScript/JavaScript |  Stable | Web apps, Node.js, Bun |
+| **go-sdk** | Go |  Stable | Backend services, CLI tools |
+| **bsv-wasm** | Rust/WASM |  Beta | Browser, high performance |
 
 This lesson focuses on **@bsv/sdk** (TypeScript) and **go-sdk** as they are production-ready and most widely used.
 
@@ -34,12 +34,12 @@ This lesson focuses on **@bsv/sdk** (TypeScript) and **go-sdk** as they are prod
 **@bsv/sdk** is the official TypeScript/JavaScript SDK for BSV. It's a complete rewrite with zero dependencies, designed for modern JavaScript runtimes.
 
 **Key Features:**
-- 🚀 Zero dependencies (fully self-contained)
-- 💪 TypeScript-first with excellent type safety
-- 🌐 Works in Node.js, Bun, Deno, and browsers
-- 📦 Modular architecture
-- 🔐 Complete cryptographic primitives
-- 📝 Comprehensive transaction building
+-  Zero dependencies (fully self-contained)
+-  TypeScript-first with excellent type safety
+-  Works in Node.js, Bun, Deno, and browsers
+-  Modular architecture
+-  Complete cryptographic primitives
+-  Comprehensive transaction building
 
 ### Installation
 
@@ -167,12 +167,12 @@ await tx.broadcast();
 **go-sdk** is the official Go SDK for BSV, designed for high-performance backend services and CLI applications.
 
 **Key Features:**
-- ⚡ Native Go performance
-- 🏗️ Excellent for backend services
-- 🔧 Perfect for CLI tools
-- 📊 Low memory footprint
-- 🔀 Great concurrency support
-- 🐳 Easy containerization
+-  Native Go performance
+-  Excellent for backend services
+-  Perfect for CLI tools
+-  Low memory footprint
+-  Great concurrency support
+-  Easy containerization
 
 ### Installation
 
@@ -286,16 +286,16 @@ Memory Usage           ~30MB             ~10MB        go-sdk
 
 | Feature | @bsv/sdk | go-sdk |
 |---------|----------|--------|
-| Transaction Building | ✅ | ✅ |
-| Script Templates | ✅ | ✅ |
-| Message Signing | ✅ | ✅ |
-| Encryption | ✅ | ✅ |
-| HD Wallets | ✅ | ✅ |
-| ECIES | ✅ | ✅ |
-| Browser Support | ✅ | ❌ |
-| WebAssembly | 🟡 | 🟡 |
-| Type Safety | ✅ TypeScript | ✅ Static |
-| Documentation | ✅ Excellent | ✅ Good |
+| Transaction Building |  |  |
+| Script Templates |  |  |
+| Message Signing |  |  |
+| Encryption |  |  |
+| HD Wallets |  |  |
+| ECIES |  |  |
+| Browser Support |  |  |
+| WebAssembly |  |  |
+| Type Safety |  TypeScript |  Static |
+| Documentation |  Excellent |  Good |
 
 ---
 

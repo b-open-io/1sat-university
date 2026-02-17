@@ -114,10 +114,10 @@ export class KeyManager {
    */
   static async getOrCreateKey(): Promise<PrivateKey> {
     if (existsSync(this.KEY_FILE)) {
-      console.log('📂 Loading existing key...');
+      console.log(' Loading existing key...');
       return await this.loadKey();
     } else {
-      console.log('🔑 Generating new key...');
+      console.log(' Generating new key...');
       return await this.createAndSaveKey();
     }
   }
@@ -145,7 +145,7 @@ export class KeyManager {
     // Save key
     await writeFile(this.KEY_FILE, JSON.stringify(keyStore, null, 2));
 
-    console.log('✅ Key saved to', this.KEY_FILE);
+    console.log(' Key saved to', this.KEY_FILE);
     this.displayKeyInfo(privateKey);
 
     return privateKey;
@@ -183,7 +183,7 @@ export class KeyManager {
    * Get funding instructions
    */
   static displayFundingInstructions(address: string): void {
-    console.log('\n💰 Funding Instructions');
+    console.log('\n Funding Instructions');
     console.log('═══════════════════════');
     console.log('To broadcast transactions, you need to fund this address:');
     console.log(`\n  ${address}\n`);
@@ -210,8 +210,8 @@ async function main() {
 
   KeyManager.displayFundingInstructions(address);
 
-  console.log('\n✅ Key manager working correctly!');
-  console.log('⚠️  Remember to fund your address before continuing!\n');
+  console.log('\n Key manager working correctly!');
+  console.log('  Remember to fund your address before continuing!\n');
 }
 
 main();
@@ -249,7 +249,7 @@ export class UTXOManager {
     const url = `https://api.whatsonchain.com/v1/bsv/main/address/${address}/unspent`;
 
     try {
-      console.log('🔍 Fetching UTXOs...');
+      console.log(' Fetching UTXOs...');
 
       const response = await fetch(url);
 
@@ -270,11 +270,11 @@ export class UTXOManager {
         script: '' // We'll fetch this separately if needed
       }));
 
-      console.log(`✅ Found ${utxos.length} UTXOs`);
+      console.log(` Found ${utxos.length} UTXOs`);
 
       return utxos;
     } catch (error) {
-      console.error('❌ Failed to fetch UTXOs:', error);
+      console.error(' Failed to fetch UTXOs:', error);
       throw error;
     }
   }
@@ -284,13 +284,13 @@ export class UTXOManager {
    */
   static displayUTXOs(utxos: UTXO[]): void {
     if (utxos.length === 0) {
-      console.log('\n⚠️  No UTXOs found. Please fund your address first!\n');
+      console.log('\n  No UTXOs found. Please fund your address first!\n');
       return;
     }
 
     const totalSatoshis = utxos.reduce((sum, utxo) => sum + utxo.satoshis, 0);
 
-    console.log('\n💼 Available UTXOs');
+    console.log('\n Available UTXOs');
     console.log('═════════════════');
 
     for (const utxo of utxos) {
@@ -355,7 +355,7 @@ async function main() {
   if (utxos.length === 0) {
     KeyManager.displayFundingInstructions(address);
   } else {
-    console.log('✅ UTXOs fetched successfully!\n');
+    console.log(' UTXOs fetched successfully!\n');
   }
 }
 
@@ -390,7 +390,7 @@ export class TransactionBuilder {
     message: string,
     changeAddress: string
   ): Promise<Transaction> {
-    console.log('\n🔨 Building transaction...');
+    console.log('\n Building transaction...');
 
     const tx = new Transaction();
     const publicKey = privateKey.toPublicKey();
@@ -406,7 +406,7 @@ export class TransactionBuilder {
       });
 
       totalInput += utxo.satoshis;
-      console.log(`  ✓ Added input: ${utxo.satoshis} sats`);
+      console.log(`   Added input: ${utxo.satoshis} sats`);
     }
 
     // Create OP_RETURN output with message
@@ -420,7 +420,7 @@ export class TransactionBuilder {
       lockingScript: dataScript
     });
 
-    console.log(`  ✓ Added OP_RETURN: "${message}"`);
+    console.log(`   Added OP_RETURN: "${message}"`);
 
     // Calculate fee (estimate 250 bytes)
     const estimatedSize = 250;
@@ -441,14 +441,14 @@ export class TransactionBuilder {
       lockingScript: changeLockingScript
     });
 
-    console.log(`  ✓ Added change: ${changeAmount} sats`);
-    console.log(`  ✓ Fee: ${fee} sats`);
+    console.log(`   Added change: ${changeAmount} sats`);
+    console.log(`   Fee: ${fee} sats`);
 
     // Sign transaction
-    console.log('✍️  Signing transaction...');
+    console.log('  Signing transaction...');
     await tx.sign();
 
-    console.log('✅ Transaction built and signed!\n');
+    console.log(' Transaction built and signed!\n');
 
     return tx;
   }
@@ -457,7 +457,7 @@ export class TransactionBuilder {
    * Display transaction summary
    */
   static displayTransaction(tx: Transaction): void {
-    console.log('\n📋 Transaction Summary');
+    console.log('\n Transaction Summary');
     console.log('═════════════════════');
     console.log(`Transaction ID: ${tx.id('hex')}`);
     console.log(`Size: ${tx.toHex().length / 2} bytes`);
@@ -484,7 +484,7 @@ async function main() {
   const utxos = await UTXOManager.fetchUTXOs(address);
 
   if (utxos.length === 0) {
-    console.log('❌ No UTXOs available. Fund your address first!');
+    console.log(' No UTXOs available. Fund your address first!');
     return;
   }
 
@@ -504,7 +504,7 @@ async function main() {
 
   TransactionBuilder.displayTransaction(tx);
 
-  console.log('✅ Transaction created (not broadcast yet)\n');
+  console.log(' Transaction created (not broadcast yet)\n');
   console.log('Transaction Hex:');
   console.log(tx.toHex());
 }
@@ -537,7 +537,7 @@ export class Broadcaster {
     const url = 'https://api.whatsonchain.com/v1/bsv/main/tx/raw';
     const txHex = tx.toHex();
 
-    console.log('\n📡 Broadcasting transaction...');
+    console.log('\n Broadcasting transaction...');
 
     try {
       const response = await fetch(url, {
@@ -555,12 +555,12 @@ export class Broadcaster {
 
       const txid = await response.text();
 
-      console.log('✅ Transaction broadcast successfully!');
+      console.log(' Transaction broadcast successfully!');
       console.log(`Transaction ID: ${txid.replace(/"/g, '')}`);
 
       return txid.replace(/"/g, '');
     } catch (error) {
-      console.error('❌ Broadcast failed:', error);
+      console.error(' Broadcast failed:', error);
       throw error;
     }
   }
@@ -570,7 +570,7 @@ export class Broadcaster {
    */
   static displaySuccess(txid: string): void {
     console.log('\n╔════════════════════════════════════════╗');
-    console.log('║     🎉 SUCCESS! 🎉                     ║');
+    console.log('║      SUCCESS!                      ║');
     console.log('╚════════════════════════════════════════╝\n');
 
     console.log('Your "Hello BSV" message is on the blockchain!');
@@ -621,7 +621,7 @@ async function main() {
 
     if (utxos.length === 0) {
       KeyManager.displayFundingInstructions(address);
-      console.log('❌ Cannot continue without funding. Exiting.\n');
+      console.log(' Cannot continue without funding. Exiting.\n');
       return;
     }
 
@@ -652,7 +652,7 @@ async function main() {
 
     Broadcaster.displaySuccess(txid);
   } catch (error) {
-    console.error('\n❌ Error:', error);
+    console.error('\n Error:', error);
     console.error('\nPlease check:');
     console.error('  • Your address is funded');
     console.error('  • You have internet connection');
@@ -714,7 +714,7 @@ async function verifyTransaction(txid: string) {
   const response = await fetch(url);
   const data = await response.json();
 
-  console.log('\n📋 Transaction Details');
+  console.log('\n Transaction Details');
   console.log('═══════════════════');
   console.log(`TxID: ${data.txid}`);
   console.log(`Confirmations: ${data.confirmations || 'Unconfirmed'}`);
@@ -728,7 +728,7 @@ async function verifyTransaction(txid: string) {
       const hex = asm.split(' ')[2];
       const message = Buffer.from(hex, 'hex').toString('utf-8');
 
-      console.log('\n💬 Your Message:');
+      console.log('\n Your Message:');
       console.log(`"${message}"`);
     }
   }

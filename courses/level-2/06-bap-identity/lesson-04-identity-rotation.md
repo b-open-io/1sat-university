@@ -33,20 +33,20 @@ Unlike centralized systems where you can reset a password, blockchain identities
 ### Without Rotation
 
 If keys are compromised without rotation capability:
-- ❌ Lose all reputation and attestations
-- ❌ Must create new identity from scratch
-- ❌ No proof connecting old and new identity
-- ❌ Followers and connections lost
-- ❌ Historical content attribution broken
+-  Lose all reputation and attestations
+-  Must create new identity from scratch
+-  No proof connecting old and new identity
+-  Followers and connections lost
+-  Historical content attribution broken
 
 ### With Rotation
 
 Rotation enables secure recovery:
-- ✅ Maintain reputation and attestation history
-- ✅ Cryptographic proof linking identities
-- ✅ Followers automatically migrate
-- ✅ Old identity marked as rotated
-- ✅ Content attribution preserved
+-  Maintain reputation and attestation history
+-  Cryptographic proof linking identities
+-  Followers automatically migrate
+-  Old identity marked as rotated
+-  Content attribution preserved
 
 ## Rotation Transaction Structure
 
@@ -168,12 +168,12 @@ await rotationTx.sign()
 await rotationTx.fee()
 const result = await rotationTx.broadcast()
 
-console.log('✅ Rotation transaction:', result.txid)
+console.log(' Rotation transaction:', result.txid)
 console.log('Old identity marked as rotated')
 console.log('New identity active:', newIdentity.address)
 ```
 
-## 🔀 Migrating from BIP32 to Type42
+##  Migrating from BIP32 to Type42
 
 ### Why Migrate?
 
@@ -245,7 +245,7 @@ await migrationTx.sign()
 await migrationTx.fee()
 const result = await migrationTx.broadcast()
 
-console.log('✅ Migration complete:', result.txid)
+console.log(' Migration complete:', result.txid)
 console.log('BIP32 identity:', oldIdentity.address)
 console.log('Type42 identity:', newIdentity.address)
 ```
@@ -261,7 +261,7 @@ async function migrateBIP32ToType42(
   identityIndex: number,
   paymentKey: PrivateKey
 ) {
-  console.log('🔄 Starting BIP32 to Type42 migration...\n')
+  console.log(' Starting BIP32 to Type42 migration...\n')
 
   // 1. Extract BIP32 identity
   const hdKey = HD.fromString(xprv)
@@ -279,14 +279,14 @@ async function migrateBIP32ToType42(
   }
   oldIdentity.address = oldIdentity.signingKey.toPublicKey().toAddress()
 
-  console.log('📋 BIP32 Identity:')
+  console.log(' BIP32 Identity:')
   console.log('  Address:', oldIdentity.address)
 
   // 2. Create Type42 identity
   const newMasterKey = hdKey.privKey
   const newIdentity = deriveIdentitySigningKey(newMasterKey, identityIndex)
 
-  console.log('\n✨ Type42 Identity:')
+  console.log('\n Type42 Identity:')
   console.log('  Address:', newIdentity.address)
 
   // 3. Fetch payment UTXO
@@ -298,7 +298,7 @@ async function migrateBIP32ToType42(
   }
 
   // 4. Create rotation transaction
-  console.log('\n🔐 Creating rotation transaction...')
+  console.log('\n Creating rotation transaction...')
   const rotationTx = createRotationTransaction(
     oldIdentity,
     newIdentity,
@@ -310,11 +310,11 @@ async function migrateBIP32ToType42(
   await rotationTx.fee()
   const result = await rotationTx.broadcast()
 
-  console.log('\n✅ Migration Complete!')
+  console.log('\n Migration Complete!')
   console.log('  Transaction:', result.txid)
   console.log('  Old identity marked as rotated')
   console.log('  New identity now active')
-  console.log('\n⚠️  IMPORTANT: Backup new master key!')
+  console.log('\n  IMPORTANT: Backup new master key!')
   console.log('  Master Key:', newMasterKey.toWif())
 
   return {
@@ -368,11 +368,11 @@ async function verifyRotation(rotation: RotationData): Promise<boolean> {
   const isValid = oldPublicKey.verify(messageHash, rotation.signature)
 
   if (isValid) {
-    console.log('✅ Rotation verified')
+    console.log(' Rotation verified')
     console.log('  Old:', rotation.oldSigningAddress)
     console.log('  New:', rotation.newSigningAddress)
   } else {
-    console.log('❌ Invalid rotation signature')
+    console.log(' Invalid rotation signature')
   }
 
   return isValid
@@ -413,7 +413,7 @@ if (rotations.length > 0) {
 }
 ```
 
-## 🔒 Security Considerations
+##  Security Considerations
 
 ### Rotation Best Practices
 
@@ -471,7 +471,7 @@ await createALIASTransaction(
 4. **DON'T forget to update applications**: Update all services using old identity
 5. **DON'T lose old keys immediately**: Keep temporarily for verification
 
-## 🧪 Hands-On Exercise
+##  Hands-On Exercise
 
 ### Exercise 1: Emergency Rotation Script
 
@@ -488,7 +488,7 @@ async function emergencyRotate(
   paymentKey: PrivateKey,
   backupPassphrase: string
 ) {
-  console.log('🚨 EMERGENCY IDENTITY ROTATION\n')
+  console.log(' EMERGENCY IDENTITY ROTATION\n')
 
   // 1. Derive compromised identity
   const oldMasterKey = PrivateKey.fromWif(compromisedMasterWif)
@@ -497,14 +497,14 @@ async function emergencyRotate(
   console.log('Compromised identity:', oldIdentity.address)
 
   // 2. Generate new secure identity
-  console.log('\n🔐 Generating new secure identity...')
+  console.log('\n Generating new secure identity...')
   const newMasterKey = PrivateKey.fromRandom()
   const newIdentity = deriveIdentitySigningKey(newMasterKey, identityIndex)
 
   console.log('New identity:', newIdentity.address)
 
   // 3. Backup new master key
-  console.log('\n💾 Creating encrypted backup...')
+  console.log('\n Creating encrypted backup...')
   const backup = await encryptBackup(
     {
       rootPk: newMasterKey.toWif(),
@@ -518,7 +518,7 @@ async function emergencyRotate(
   console.log('Backup saved:', backupFilename)
 
   // 4. Create and broadcast rotation
-  console.log('\n📡 Broadcasting rotation transaction...')
+  console.log('\n Broadcasting rotation transaction...')
   const utxos = await fetchPayUtxos(paymentKey.toPublicKey().toAddress())
 
   const rotationTx = createRotationTransaction(
@@ -532,10 +532,10 @@ async function emergencyRotate(
   await rotationTx.fee()
   const result = await rotationTx.broadcast()
 
-  console.log('\n✅ ROTATION COMPLETE')
+  console.log('\n ROTATION COMPLETE')
   console.log('Transaction:', result.txid)
   console.log('Backup file:', backupFilename)
-  console.log('\n⚠️  NEXT STEPS:')
+  console.log('\n  NEXT STEPS:')
   console.log('1. Store backup file securely')
   console.log('2. Update all applications with new identity')
   console.log('3. Notify followers of rotation')
@@ -563,11 +563,11 @@ async function checkIfRotated(identityAddress: string) {
   const rotations = await getRotationHistory(identityAddress)
 
   if (rotations.length === 0) {
-    console.log('✅ Identity has never been rotated')
+    console.log(' Identity has never been rotated')
     return { rotated: false }
   }
 
-  console.log('⚠️  Identity has been rotated')
+  console.log('  Identity has been rotated')
   console.log('Rotation history:')
 
   rotations.forEach((rot, idx) => {
@@ -579,7 +579,7 @@ async function checkIfRotated(identityAddress: string) {
   })
 
   const latestRotation = rotations[rotations.length - 1]
-  console.log('\n📍 Current active identity:', latestRotation.newAddress)
+  console.log('\n Current active identity:', latestRotation.newAddress)
 
   return {
     rotated: true,

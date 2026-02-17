@@ -9,7 +9,7 @@
 
 ---
 
-## 🟢 Level 1: Foundations (Weeks 1-4)
+##  Level 1: Foundations (Weeks 1-4)
 
 ### Week 1: Bitcoin Fundamentals
 **Module 1: Understanding Bitcoin SV**
@@ -51,7 +51,7 @@
 
 ---
 
-## 🟡 Level 2: Building Blocks (Weeks 5-8)
+##  Level 2: Building Blocks (Weeks 5-8)
 
 ### Week 5: Data on Bitcoin (BMAP)
 **Module 5: BMAP Protocol**
@@ -93,7 +93,7 @@
 
 ---
 
-## 🔴 Level 3: Advanced Systems (Weeks 9-12)
+##  Level 3: Advanced Systems (Weeks 9-12)
 
 ### Week 9: Real-time Data
 **Module 9: JungleBus and Streaming**
@@ -135,7 +135,7 @@
 
 ---
 
-## 🟣 Level 4: Production Applications (Weeks 13-16)
+##  Level 4: Production Applications (Weeks 13-16)
 
 ### Week 13: APIs and Services
 **Module 13: Production BSV APIs**
@@ -177,7 +177,7 @@
 
 ---
 
-## 📖 Learning Paths
+##  Learning Paths
 
 ### Fast Track (8 weeks)
 - Week 1-2: Level 1 condensed
@@ -210,7 +210,7 @@
 
 ---
 
-## 📊 Assessment & Certification
+##  Assessment & Certification
 
 ### Continuous Assessment (40%)
 - Weekly quizzes (10%)
@@ -234,7 +234,7 @@
 
 ---
 
-## 📚 Resources Provided
+##  Resources Provided
 
 ### For Each Module
 - Video lectures (2-3 hours)
@@ -253,7 +253,7 @@
 
 ---
 
-## 👥 Community & Support
+##  Community & Support
 
 ### Student Support
 - Dedicated Discord channels per module
@@ -269,7 +269,7 @@
 
 ---
 
-## 🌟 Success Stories
+##  Success Stories
 
 *"After completing 1Sat University, I landed a job at a major BSV company and launched my own NFT marketplace."* - Future Graduate
 
@@ -279,7 +279,7 @@
 
 ---
 
-## 🚀 Start Your Journey
+##  Start Your Journey
 
 **Enrollment**: Rolling admissions, start any Monday
 **Cost**: Free during beta, future pricing TBD
@@ -288,7 +288,7 @@
 
 **Ready to become a BSV developer?**
 
-[🎓 Enroll Now](https://1sat.university/enroll) | [💬 Join Discord](https://discord.gg/1sat) | [📧 Contact Us](mailto:hello@1sat.university)
+[ Enroll Now](https://1sat.university/enroll) | [ Join Discord](https://discord.gg/1sat) | [ Contact Us](mailto:hello@1sat.university)
 
 ---
 

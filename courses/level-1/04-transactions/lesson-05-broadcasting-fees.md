@@ -635,7 +635,7 @@ async function monitorMultipleTransactions(txids: string[]) {
       const status = await checkTransactionStatus(txid)
 
       if (status.confirmations > 0) {
-        console.log(`✓ ${txid} confirmed (block ${status.blockHeight})`)
+        console.log(` ${txid} confirmed (block ${status.blockHeight})`)
         results.push({ txid, ...status })
       } else {
         console.log(`⧗ ${txid} pending...`)

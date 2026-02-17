@@ -24,14 +24,14 @@ After this lesson, you will:
 ### Never Store Keys in Plain Text
 
 ```typescript
-// ❌ NEVER DO THIS
+//  NEVER DO THIS
 const PRIVATE_KEY = 'L5EZT4TQE3fN9vxvN...' // Exposed in code
 const key = PrivateKey.fromWif('L5EZT4TQE3fN9vxvN...') // Hardcoded
 
-// ✅ Use environment variables
+//  Use environment variables
 const key = PrivateKey.fromWif(process.env.BOT_PRIVATE_KEY!)
 
-// ✅ Or encrypted storage
+//  Or encrypted storage
 import { decryptBackup } from 'bitcoin-backup'
 const backup = await decryptBackup(
   process.env.ENCRYPTED_BACKUP!,
@@ -399,9 +399,9 @@ bot.command('verify', async (ctx) => {
     const valid = await authenticator.verifyAuth(userId, address, signature)
 
     if (valid) {
-      await ctx.reply('✅ Authentication successful!')
+      await ctx.reply(' Authentication successful!')
     } else {
-      await ctx.reply('❌ Authentication failed. Invalid signature.')
+      await ctx.reply(' Authentication failed. Invalid signature.')
     }
   } catch (error) {
     await ctx.reply(`Error: ${error.message}`)
@@ -473,7 +473,7 @@ class BotHealthMonitor {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        text: `⚠️ Health check failed: ${result.name}\n${result.message}`
+        text: ` Health check failed: ${result.name}\n${result.message}`
       })
     })
   }
@@ -558,7 +558,7 @@ monitor.registerCheck(databaseCheck)
 // Run checks every 5 minutes
 setInterval(async () => {
   const report = await monitor.runHealthChecks()
-  console.log('Health check:', report.healthy ? '✅' : '❌')
+  console.log('Health check:', report.healthy ? '' : '')
 }, 300_000)
 ```
 

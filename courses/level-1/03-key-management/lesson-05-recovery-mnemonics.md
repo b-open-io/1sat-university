@@ -17,10 +17,10 @@ A **mnemonic phrase** (also called a "seed phrase" or "recovery phrase") is a hu
 ### The Problem Mnemonics Solve
 
 ```typescript
-// ❌ Hard to backup and remember:
+//  Hard to backup and remember:
 const seed = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
 
-// ✅ Easy to backup and remember:
+//  Easy to backup and remember:
 const mnemonic = 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about'
 ```
 
@@ -195,17 +195,17 @@ async function recoverWallet(mnemonicPhrase: string, passphrase?: string) {
   if (!mnemonic.isValid()) {
     throw new Error('Invalid mnemonic phrase')
   }
-  console.log('✓ Mnemonic validated')
+  console.log(' Mnemonic validated')
 
   // Step 2: Generate seed
   const seed = passphrase
     ? mnemonic.toSeed(passphrase)
     : mnemonic.toSeed()
-  console.log('✓ Seed generated')
+  console.log(' Seed generated')
 
   // Step 3: Create HD master key
   const masterKey = HD.fromMnemonic(mnemonicPhrase, passphrase)
-  console.log('✓ Master key derived')
+  console.log(' Master key derived')
 
   // Step 4: Derive standard paths
   const firstAddress = masterKey.derivePath("m/44'/0'/0'/0/0")
@@ -457,7 +457,7 @@ class KeyRotation {
 
     const newAddress = this.currentKey.toPublicKey().toAddress()
 
-    console.log('✓ Key rotated')
+    console.log(' Key rotated')
     console.log('  Old:', oldAddress)
     console.log('  New:', newAddress)
 
@@ -546,7 +546,7 @@ class HDRotation {
 
     const newAddress = this.getCurrentAddress()
 
-    console.log(`✓ Rotated from account ${oldAccount} to ${this.currentAccount}`)
+    console.log(` Rotated from account ${oldAccount} to ${this.currentAccount}`)
 
     return {
       oldAccount,
@@ -753,7 +753,7 @@ class RecoverySystem {
         }
       }
 
-      console.log('✓ Recovery test passed')
+      console.log(' Recovery test passed')
       return true
     } catch (error) {
       console.error('Recovery test failed:', error)
@@ -819,31 +819,31 @@ if (recovered) {
 
 **Question 1**: How many words are in the BIP39 English wordlist?
 - A) 1024
-- B) 2048 ✓
+- B) 2048 
 - C) 4096
 - D) 8192
 
 **Question 2**: What is the recommended gap limit for address scanning?
 - A) 5
 - B) 10
-- C) 20 ✓
+- C) 20 
 - D) 100
 
 **Question 3**: What is the purpose of a passphrase in BIP39?
 - A) Encrypt the mnemonic
-- B) Create plausible deniability ✓
+- B) Create plausible deniability 
 - C) Speed up derivation
 - D) Reduce mnemonic length
 
 **Question 4**: How often should keys be rotated?
 - A) Daily
 - B) Weekly
-- C) 90 days (typical) ✓
+- C) 90 days (typical) 
 - D) Never
 
 **Question 5**: What does 2-of-3 multisig mean?
 - A) 2 keys total, need 3 signatures
-- B) 3 keys total, need 2 to sign ✓
+- B) 3 keys total, need 2 to sign 
 - C) 2 addresses, 3 keys
 - D) 3 transactions, 2 confirmations
 

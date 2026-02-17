@@ -26,35 +26,35 @@ This lesson covers:
 ### Common Mistakes (Never Do These!)
 
 ```typescript
-// ❌ NEVER: Store private keys in plaintext
+//  NEVER: Store private keys in plaintext
 const config = {
   privateKey: 'L5EZftvrYaSudiozVRzTqLcHLNDoVn7H5HSfM9BAN6tMJX8oTWz6'
 }
 
-// ❌ NEVER: Commit keys to version control
+//  NEVER: Commit keys to version control
 // .env
 PRIVATE_KEY=L5EZftvrYaSudiozVRzTqLcHLNDoVn7H5HSfM9BAN6tMJX8oTWz6
 
-// ❌ NEVER: Log private keys
+//  NEVER: Log private keys
 console.log('Private key:', privateKey.toWif())
 
-// ❌ NEVER: Send keys over unencrypted channels
+//  NEVER: Send keys over unencrypted channels
 fetch('http://api.example.com/key', {
   body: JSON.stringify({ key: privateKey.toWif() })
 })
 
-// ❌ NEVER: Store in browser localStorage unencrypted
+//  NEVER: Store in browser localStorage unencrypted
 localStorage.setItem('privateKey', privateKey.toWif())
 ```
 
 ### The Right Approach
 
 ```typescript
-// ✅ Always encrypt before storage
-// ✅ Use strong passphrases
-// ✅ Store encrypted backups in secure locations
-// ✅ Never transmit private keys
-// ✅ Use hardware wallets for significant funds
+//  Always encrypt before storage
+//  Use strong passphrases
+//  Store encrypted backups in secure locations
+//  Never transmit private keys
+//  Use hardware wallets for significant funds
 ```
 
 ## The bitcoin-backup Library
@@ -397,7 +397,7 @@ class SecureWalletManager {
 
     // Save to file
     await writeFile(filepath, encrypted, 'utf8')
-    console.log(`✓ Wallet saved to ${filepath}`)
+    console.log(` Wallet saved to ${filepath}`)
   }
 
   /**
@@ -428,7 +428,7 @@ class SecureWalletManager {
     manager.bapIds = decrypted.ids
     manager.label = decrypted.label
 
-    console.log(`✓ Wallet loaded from ${filepath}`)
+    console.log(` Wallet loaded from ${filepath}`)
     return manager
   }
 
@@ -471,7 +471,7 @@ class SecureWalletManager {
 
     // Save with new passphrase
     await wallet.saveToFile(filepath, newPassphrase)
-    console.log('✓ Passphrase updated')
+    console.log(' Passphrase updated')
   }
 }
 
@@ -529,12 +529,12 @@ bbackup enc wallet.json -p "passphrase" -i 1000000 -o wallet.bep
 ### Passphrase Guidelines
 
 ```typescript
-// ✅ GOOD Passphrases
+//  GOOD Passphrases
 'correct horse battery staple 2024 #secure!'  // 47 chars, mixed
 'MyW@llet-Is-Secur3d-With-4-Strong-Phrase!'   // 43 chars, complex
 'i-love-bitcoin-sv-and-secure-wallets-2024'   // 42 chars, memorable
 
-// ❌ BAD Passphrases
+//  BAD Passphrases
 'password'              // Too short, common
 '12345678'              // Too short, predictable
 'mysecret'              // Too short, no complexity
@@ -552,14 +552,14 @@ bbackup enc wallet.json -p "passphrase" -i 1000000 -o wallet.bep
 ### Storage Best Practices
 
 ```typescript
-// ✅ Good storage locations
+//  Good storage locations
 // - Encrypted file on encrypted disk
 // - Hardware security module (HSM)
 // - Password manager (for passphrases)
 // - Offline encrypted USB drives
 // - Multiple geographic locations (for backups)
 
-// ❌ Bad storage locations
+//  Bad storage locations
 // - Plaintext files
 // - Cloud storage (unless encrypted)
 // - Email
@@ -576,42 +576,42 @@ bbackup enc wallet.json -p "passphrase" -i 1000000 -o wallet.bep
  */
 const securityChecklist = {
   encryption: [
-    '✓ Use bitcoin-backup for encryption',
-    '✓ Minimum 600,000 iterations',
-    '✓ Strong passphrase (20+ chars)',
-    '✓ AES-256-GCM encryption'
+    ' Use bitcoin-backup for encryption',
+    ' Minimum 600,000 iterations',
+    ' Strong passphrase (20+ chars)',
+    ' AES-256-GCM encryption'
   ],
 
   storage: [
-    '✓ Never store plaintext keys',
-    '✓ Encrypt at rest',
-    '✓ Secure file permissions',
-    '✓ Regular backup rotation',
-    '✓ Multiple backup locations'
+    ' Never store plaintext keys',
+    ' Encrypt at rest',
+    ' Secure file permissions',
+    ' Regular backup rotation',
+    ' Multiple backup locations'
   ],
 
   access: [
-    '✓ Principle of least privilege',
-    '✓ Audit access logs',
-    '✓ Two-factor authentication',
-    '✓ Separate hot/cold wallets',
-    '✓ Hardware wallets for large amounts'
+    ' Principle of least privilege',
+    ' Audit access logs',
+    ' Two-factor authentication',
+    ' Separate hot/cold wallets',
+    ' Hardware wallets for large amounts'
   ],
 
   code: [
-    '✓ Never log private keys',
-    '✓ Clear sensitive data from memory',
-    '✓ No private keys in client code',
-    '✓ Use environment variables carefully',
-    '✓ .gitignore for sensitive files'
+    ' Never log private keys',
+    ' Clear sensitive data from memory',
+    ' No private keys in client code',
+    ' Use environment variables carefully',
+    ' .gitignore for sensitive files'
   ],
 
   testing: [
-    '✓ Test backup/restore procedures',
-    '✓ Verify decryption works',
-    '✓ Test with small amounts first',
-    '✓ Regular security audits',
-    '✓ Penetration testing'
+    ' Test backup/restore procedures',
+    ' Verify decryption works',
+    ' Test with small amounts first',
+    ' Regular security audits',
+    ' Penetration testing'
   ]
 }
 ```
@@ -686,7 +686,7 @@ class BackupSystem {
     const strength = this.testPassphraseStrength(passphrase)
 
     if (!strength.isStrong) {
-      console.warn('⚠️  Weak passphrase detected:')
+      console.warn('  Weak passphrase detected:')
       strength.feedback.forEach(msg => console.warn(`  - ${msg}`))
       throw new Error('Passphrase too weak')
     }
@@ -699,7 +699,7 @@ class BackupSystem {
     }
 
     const encrypted = await encryptBackup(backup, passphrase)
-    console.log('✓ Backup created with strong encryption')
+    console.log(' Backup created with strong encryption')
 
     return encrypted
   }
@@ -720,9 +720,9 @@ class BackupSystem {
         const match = restoredKey.toHex() === originalKey.toHex()
 
         if (match) {
-          console.log('✓ Backup integrity verified')
+          console.log(' Backup integrity verified')
         } else {
-          console.error('✗ Backup does not match original key')
+          console.error(' Backup does not match original key')
         }
 
         return match
@@ -730,7 +730,7 @@ class BackupSystem {
 
       return false
     } catch (error) {
-      console.error('✗ Backup verification failed:', error.message)
+      console.error(' Backup verification failed:', error.message)
       return false
     }
   }
@@ -744,7 +744,7 @@ async function testBackupSystem() {
   try {
     await BackupSystem.createBackup(privateKey, 'weak')
   } catch (error) {
-    console.log('✓ Weak passphrase correctly rejected')
+    console.log(' Weak passphrase correctly rejected')
   }
 
   // Test strong passphrase (should succeed)
@@ -772,32 +772,32 @@ testBackupSystem()
 
 **Question 1**: What encryption algorithm does bitcoin-backup use?
 - A) AES-128-CBC
-- B) AES-256-GCM ✓
+- B) AES-256-GCM 
 - C) RSA-2048
 - D) ChaCha20
 
 **Question 2**: How many PBKDF2 iterations does bitcoin-backup use by default?
 - A) 100,000
 - B) 300,000
-- C) 600,000 ✓
+- C) 600,000 
 - D) 1,000,000
 
 **Question 3**: What is the minimum recommended passphrase length?
 - A) 8 characters
 - B) 10 characters
-- C) 12 characters ✓
+- C) 12 characters 
 - D) 16 characters
 
 **Question 4**: What does the Type 42 backup format support?
 - A) Only private keys
-- B) BAP identity data ✓
+- B) BAP identity data 
 - C) Smart contracts
 - D) Transaction history
 
 **Question 5**: Where should you NEVER store private keys?
 - A) Encrypted files
 - B) Hardware wallets
-- C) Version control ✓
+- C) Version control 
 - D) Password managers
 
 ## Key Takeaways

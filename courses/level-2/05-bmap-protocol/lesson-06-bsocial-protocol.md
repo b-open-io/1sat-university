@@ -325,12 +325,12 @@ Likes are minimal transactions referencing the liked content:
 ```typescript
 interface LikeData {
   txid: string // Transaction ID being liked
-  emoji?: string // Optional: '❤️', '👍', etc.
+  emoji?: string // Optional: '', '', etc.
   app?: string
 }
 
 const createLike = async (data: LikeData, utxos: UTXO[]) => {
-  const { txid, emoji = '❤️', app = 'bsocial' } = data
+  const { txid, emoji = '', app = 'bsocial' } = data
 
   const script = new Script()
   script.writeOpCode(Script.OpCode.OP_FALSE)
@@ -758,7 +758,7 @@ class BSocialClient {
   }
 
   // Like post
-  async like(txid: string, emoji = '❤️'): Promise<string> {
+  async like(txid: string, emoji = ''): Promise<string> {
     const utxos = await this.getUTXOs()
     const tx = await createLike(
       { txid, emoji, app: 'myblog' },
@@ -841,7 +841,7 @@ console.log('Posted:', txid)
 await client.reply(txid, 'First reply!')
 
 // Like the post
-await client.like(txid, '👍')
+await client.like(txid, '')
 
 // Get your feed
 const feed = await client.getFeed()
@@ -966,15 +966,15 @@ const displayFeed = async (address: string) => {
 
   const feed = await client.getFeed(address)
 
-  console.log(`\n📱 Feed for ${address}\n`)
+  console.log(`\n Feed for ${address}\n`)
 
   for (const post of feed) {
     console.log('─'.repeat(50))
-    console.log(`👤 ${post.author.name || post.author.address}`)
-    console.log(`📝 ${post.content}`)
-    console.log(`🕒 ${new Date(post.timestamp).toLocaleString()}`)
-    console.log(`❤️  ${post.likes} | 💬 ${post.replies}`)
-    console.log(`🔗 ${post.txid}`)
+    console.log(` ${post.author.name || post.author.address}`)
+    console.log(` ${post.content}`)
+    console.log(` ${new Date(post.timestamp).toLocaleString()}`)
+    console.log(`  ${post.likes} |  ${post.replies}`)
+    console.log(` ${post.txid}`)
   }
 }
 ```
@@ -1028,9 +1028,9 @@ export default function SocialDashboard() {
           </div>
 
           <div className="flex gap-4 mt-2">
-            <button>❤️ {post.likes}</button>
-            <button>💬 {post.replies}</button>
-            <button>🔁 Repost</button>
+            <button> {post.likes}</button>
+            <button> {post.replies}</button>
+            <button> Repost</button>
           </div>
         </div>
       ))}

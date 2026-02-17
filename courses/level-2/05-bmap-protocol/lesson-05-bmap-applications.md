@@ -1006,6 +1006,6 @@ Continue to **Module 6: Bitcoin Attestation Protocol (BAP)** to learn about iden
 
 ---
 
-💡 **Pro Tip**: The best way to learn BMAP is to build something you're passionate about. Start small, iterate quickly, and don't be afraid to experiment with new protocol compositions!
+ **Pro Tip**: The best way to learn BMAP is to build something you're passionate about. Start small, iterate quickly, and don't be afraid to experiment with new protocol compositions!
 
-🎯 **Final Project Idea**: Build a decentralized blog platform where posts, comments, and user profiles all live on-chain. Add features like RSS feeds, search, and analytics. Deploy it and share with the community!
+ **Final Project Idea**: Build a decentralized blog platform where posts, comments, and user profiles all live on-chain. Add features like RSS feeds, search, and analytics. Deploy it and share with the community!

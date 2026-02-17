@@ -578,7 +578,7 @@ async function createOnChainGame(
   </style>
 </head>
 <body>
-  <h1>🐍 On-Chain Snake</h1>
+  <h1> On-Chain Snake</h1>
   <canvas id="game" width="400" height="400"></canvas>
   <div id="score">Score: 0</div>
 

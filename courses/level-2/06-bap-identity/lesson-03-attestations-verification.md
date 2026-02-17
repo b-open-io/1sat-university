@@ -123,7 +123,7 @@ bap attestations 0
 bap attestations 0 --for <attestee_key>
 ```
 
-## 🔨 Creating Attestations with @bsv/sdk
+##  Creating Attestations with @bsv/sdk
 
 ### Manual Attestation Transaction
 
@@ -275,7 +275,7 @@ async function verifyAttestation(
   })
 
   if (!computedHash.equals(attestation.attestationHash)) {
-    console.log('❌ Attestation hash mismatch')
+    console.log(' Attestation hash mismatch')
     return false
   }
 
@@ -295,16 +295,16 @@ async function verifyAttestation(
   const isValid = publicKey.verify(messageHash, attestation.signature)
 
   if (!isValid) {
-    console.log('❌ Invalid signature')
+    console.log(' Invalid signature')
     return false
   }
 
-  console.log('✅ Attestation verified')
+  console.log(' Attestation verified')
   return true
 }
 ```
 
-## 🌐 Querying Attestations via Sigma Identity API
+##  Querying Attestations via Sigma Identity API
 
 ### Get Attestations for an Identity
 
@@ -469,7 +469,7 @@ console.log('Network size:', graph.nodes.length, 'identities')
 console.log('Connections:', graph.edges.length, 'attestations')
 ```
 
-## 🧪 Hands-On Exercises
+##  Hands-On Exercises
 
 ### Exercise 1: Create Follow Attestations
 
@@ -505,7 +505,7 @@ async function followIdentity(
   await tx.fee()
   const result = await tx.broadcast()
 
-  console.log('✅ Follow attestation created:', result.txid)
+  console.log(' Follow attestation created:', result.txid)
 }
 
 // Usage
@@ -535,10 +535,10 @@ async function verifyAllAttestations(identityAddress: string) {
 
     if (isValid) {
       verified++
-      console.log(`✅ ${att.urn} from ${att.attesterAddress}`)
+      console.log(` ${att.urn} from ${att.attesterAddress}`)
     } else {
       failed++
-      console.log(`❌ ${att.urn} from ${att.attesterAddress}`)
+      console.log(` ${att.urn} from ${att.attesterAddress}`)
     }
   }
 
@@ -629,4 +629,4 @@ You'll learn:
 
 ---
 
-💡 **Key Takeaway**: Attestations transform BAP from simple identity into a rich social and reputation layer. The web of trust model enables decentralized verification without central authorities.
+ **Key Takeaway**: Attestations transform BAP from simple identity into a rich social and reputation layer. The web of trust model enables decentralized verification without central authorities.

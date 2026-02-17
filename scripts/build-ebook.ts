@@ -189,7 +189,7 @@ async function buildEPUB(volumeId: string, combinedMd: string, metadataPath: str
 
   try {
     await $`pandoc ${args}`;
-    log(`✓ EPUB created: ${outputPath}`);
+    log(` EPUB created: ${outputPath}`);
   } catch (e) {
     error(`Failed to build EPUB: ${e}`);
     throw e;
@@ -228,7 +228,7 @@ async function buildPDF(volumeId: string, combinedMd: string, metadataPath: stri
 
   try {
     await $`pandoc ${args}`;
-    log(`✓ PDF created: ${outputPath}`);
+    log(` PDF created: ${outputPath}`);
   } catch (e) {
     error(`Failed to build PDF: ${e}`);
     throw e;
@@ -248,7 +248,7 @@ async function buildVolume(manifestPath: string, formats: string[] = ['epub', 'p
   // Assemble content
   log('Assembling content...');
   const combinedContent = await assembleContent(manifest, manifestDir);
-  log(`✓ Assembled ${manifest.parts.length} parts`);
+  log(` Assembled ${manifest.parts.length} parts`);
 
   // Determine metadata path
   const metadataPath = manifest.metadata?.source
@@ -272,7 +272,7 @@ async function buildVolume(manifestPath: string, formats: string[] = ['epub', 'p
     }
   }
 
-  log(`✓ Build complete for ${manifest.volume.title}`);
+  log(` Build complete for ${manifest.volume.title}`);
 }
 
 // CLI

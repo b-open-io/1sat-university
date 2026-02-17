@@ -89,7 +89,7 @@ async function followIdentity(
   await tx.fee()
   const result = await tx.broadcast()
 
-  console.log('✅ Follow transaction:', result.txid)
+  console.log(' Follow transaction:', result.txid)
   return result.txid
 }
 ```
@@ -125,7 +125,7 @@ async function unfollowIdentity(
   await tx.fee()
   const result = await tx.broadcast()
 
-  console.log('✅ Unfollow transaction:', result.txid)
+  console.log(' Unfollow transaction:', result.txid)
   return result.txid
 }
 ```
@@ -308,10 +308,10 @@ const areMutual = await areMutualFollows(
   '1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa'
 )
 
-console.log('Mutual follows:', areMutual ? '✅' : '❌')
+console.log('Mutual follows:', areMutual ? '' : '')
 ```
 
-## 🌐 Advanced Social Graph Queries
+##  Advanced Social Graph Queries
 
 ### Build Complete Social Graph
 
@@ -571,7 +571,7 @@ const anonymousIdentity = deriveIdentitySigningKey(
 // Use mixed payment UTXOs
 ```
 
-## 🧪 Hands-On Exercise
+##  Hands-On Exercise
 
 ### Exercise 1: Build a Social Network Dashboard
 
@@ -646,13 +646,13 @@ async function buildDashboard(
 // Usage
 const dashboard = await buildDashboard('1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2')
 
-console.log('\n📊 Social Dashboard')
-console.log('\n👤 Profile:', dashboard.myProfile.name)
-console.log('\n📈 Influence Score:', dashboard.influenceMetrics.influenceScore)
-console.log('\n👥 Following:', dashboard.following.length)
-console.log('\n👥 Followers:', dashboard.followers.length)
-console.log('\n🤝 Mutual:', dashboard.mutualConnections.length)
-console.log('\n💡 Suggestions:', dashboard.suggestedConnections.length)
+console.log('\n Social Dashboard')
+console.log('\n Profile:', dashboard.myProfile.name)
+console.log('\n Influence Score:', dashboard.influenceMetrics.influenceScore)
+console.log('\n Following:', dashboard.following.length)
+console.log('\n Followers:', dashboard.followers.length)
+console.log('\n Mutual:', dashboard.mutualConnections.length)
+console.log('\n Suggestions:', dashboard.suggestedConnections.length)
 ```
 
 ### Exercise 2: Social Feed Generator
@@ -706,7 +706,7 @@ async function generateSocialFeed(
 // Usage
 const feed = await generateSocialFeed('1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2', 20)
 
-console.log('\n📰 Social Feed')
+console.log('\n Social Feed')
 feed.forEach(item => {
   const date = new Date(item.timestamp * 1000).toLocaleString()
 
@@ -780,7 +780,7 @@ const strength = await calculateConnectionStrength(
 )
 
 console.log('Connection Strength:')
-console.log('  Mutual:', strength.isMutual ? '✅' : '❌')
+console.log('  Mutual:', strength.isMutual ? '' : '')
 console.log('  Shared connections:', strength.sharedConnections)
 console.log('  Attestations:', strength.sharedAttestations)
 console.log('  Strength score:', strength.strengthScore)
@@ -829,4 +829,4 @@ Next steps:
 
 ---
 
-💡 **Key Takeaway**: BAP transforms Bitcoin into a global, decentralized social network. Your connections, reputation, and identity are portable across all applications and truly owned by you - not any company.
+ **Key Takeaway**: BAP transforms Bitcoin into a global, decentralized social network. Your connections, reputation, and identity are portable across all applications and truly owned by you - not any company.

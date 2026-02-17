@@ -681,7 +681,7 @@ const runMarketMaker = async (config: MarketMakerConfig) => {
           ordKey
         )
 
-        console.log(`✓ Sell order placed: ${config.orderSize} @ ${askPrice}`)
+        console.log(` Sell order placed: ${config.orderSize} @ ${askPrice}`)
       }
 
     } catch (error) {
@@ -762,7 +762,7 @@ const monitorArbitrage = async (tokenIds: string[]) => {
       const opportunities = await findArbitrageOpportunities(tokenId)
 
       for (const opp of opportunities) {
-        console.log(`\n🎯 Arbitrage found for ${opp.tokenId}:`)
+        console.log(`\n Arbitrage found for ${opp.tokenId}:`)
         console.log(`  Buy on ${opp.buyExchange}: ${opp.buyPrice} sats`)
         console.log(`  Sell on ${opp.sellExchange}: ${opp.sellPrice} sats`)
         console.log(`  Profit: ${opp.profit} sats (${opp.profitPercent.toFixed(2)}%)`)
@@ -770,7 +770,7 @@ const monitorArbitrage = async (tokenIds: string[]) => {
         // Execute arbitrage if profitable
         if (opp.profitPercent > 2) {  // 2% threshold
           // await executeArbitrage(opp)
-          console.log('  ⚠️ Would execute (disabled in example)')
+          console.log('   Would execute (disabled in example)')
         }
       }
     }

@@ -150,7 +150,7 @@ bap profile 0
 bap profile 0 name
 ```
 
-## 🔨 Creating BAP Transactions with @bsv/sdk
+##  Creating BAP Transactions with @bsv/sdk
 
 ### Manual ID Transaction
 
@@ -284,7 +284,7 @@ const tx = createALIASTransaction(
 await tx.broadcast()
 ```
 
-## 🌐 Complete Profile Creation Script
+##  Complete Profile Creation Script
 
 ```typescript
 import { PrivateKey, Transaction } from '@bsv/sdk'
@@ -353,7 +353,7 @@ async function createBAPProfile(
     await new Promise(resolve => setTimeout(resolve, 1000))
   }
 
-  console.log('\n✅ Profile created successfully!')
+  console.log('\n Profile created successfully!')
   console.log('Identity Key:', identity.identityKey)
   console.log('View at: https://api.sigmaidentity.com/api/v1/profile/' + identity.address)
 }
@@ -433,7 +433,7 @@ async function autocompleteSearch(query: string) {
 const matches = await autocompleteSearch('ali')
 ```
 
-## 🧪 Hands-On Exercise
+##  Hands-On Exercise
 
 ### Exercise 1: Create Your First BAP Identity
 
@@ -505,12 +505,12 @@ async function verifyProfile(identityAddress: string) {
   const data = await response.json()
 
   if (data.status === 'OK') {
-    console.log('✅ Profile found!')
+    console.log(' Profile found!')
     console.log('Name:', data.result.name)
     console.log('Description:', data.result.description)
     console.log('Created:', new Date(data.result.createdAt * 1000))
   } else {
-    console.log('❌ Profile not found')
+    console.log(' Profile not found')
   }
 }
 
@@ -622,4 +622,4 @@ You'll learn:
 
 ---
 
-💡 **Key Takeaway**: BAP profiles are permanent, public, and portable. Once created, your identity can be used across all BAP-compatible applications without needing separate accounts.
+ **Key Takeaway**: BAP profiles are permanent, public, and portable. Once created, your identity can be used across all BAP-compatible applications without needing separate accounts.

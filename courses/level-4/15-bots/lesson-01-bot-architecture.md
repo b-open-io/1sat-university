@@ -304,9 +304,9 @@ async function handleSendCommand(
 
         try {
           const txid = await executeSend(userId, sendAmount!, sendAddress!)
-          await message.reply(`✅ Sent ${sendAmount} BSV\nTxID: ${txid}`)
+          await message.reply(` Sent ${sendAmount} BSV\nTxID: ${txid}`)
         } catch (error) {
-          await message.reply(`❌ Transaction failed: ${error.message}`)
+          await message.reply(` Transaction failed: ${error.message}`)
         }
 
         stateMachine.reset(userId)
