@@ -47,8 +47,8 @@
 **Topics Covered:**
 - Creating MAP (Magic Attribute Protocol) transactions
 - Using B:// protocol for content addressing
-- Adding AIP signatures for attribution
-- SIGMA protocol for identity
+- Adding AIP author signatures with the `15PciHG22SNLQJXMoSUaWVi7WSqc7hCfva` identifier
+- Using the distinct `SIGMA` transaction-bound authorship protocol (`BSM` is usually its algorithm field)
 - Combining multiple protocols in one transaction
 
 ### Lesson 5.4: Querying BMAP Data

@@ -124,7 +124,7 @@ async function signTransactionSafely(
     // Debug information
     console.log('Debug Info:');
     console.log(`Private Key: ${privateKey.toWif()}`);
-    console.log(`Public Key: ${privateKey.toPublicKey().toHex()}`);
+    console.log(`Public Key: ${privateKey.toPublicKey().toDER('hex')}`);
 
     return false;
   }
@@ -143,7 +143,7 @@ Error: Invalid opcode
 **Solution:**
 
 ```typescript
-import { Script, OpCode } from '@bsv/sdk';
+import { Script, OP } from '@bsv/sdk';
 
 function createScriptSafely(): Script | null {
   try {
@@ -222,7 +222,7 @@ function debugKeyGeneration(): void {
 
   console.log('\nResults:');
   console.log('  Private Key:', privateKey.toWif());
-  console.log('  Public Key:', publicKey.toHex());
+  console.log('  Public Key:', publicKey.toDER('hex'));
   console.log('  Address:', address);
 
   console.log('=== Key generation complete ===\n');
@@ -624,7 +624,7 @@ describe('Key Generation', () => {
     const publicKey1 = privateKey.toPublicKey();
     const publicKey2 = privateKey.toPublicKey();
 
-    expect(publicKey1.toHex()).toBe(publicKey2.toHex());
+    expect(publicKey1.toDER('hex')).toBe(publicKey2.toDER('hex'));
   });
 
   it('should import and export WIF correctly', () => {
@@ -707,7 +707,7 @@ export class DebugHelper {
     console.log('================');
     console.log('Private Key (WIF):', privateKey.toWif());
     console.log('Private Key (Hex):', privateKey.toHex());
-    console.log('Public Key:', privateKey.toPublicKey().toHex());
+    console.log('Public Key:', privateKey.toPublicKey().toDER('hex'));
     console.log('Address:', privateKey.toPublicKey().toAddress());
     console.log('================\n');
   }
@@ -842,4 +842,3 @@ Complete the [Module 2 Workshop: "Hello BSV"](./workshop-hello-bsv.md) to apply 
 - [Bun Test Runner](https://bun.sh/docs/cli/test)
 - [WhatsOnChain API](https://developers.whatsonchain.com/)
 - [BSV Error Codes Reference](https://wiki.bitcoinsv.io/)
-

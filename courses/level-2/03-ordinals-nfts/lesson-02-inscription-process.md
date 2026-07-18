@@ -1,16 +1,16 @@
-# Lesson 7.2: The Inscription Process
+# Lesson 3.2: The Inscription Process
 
 ## Learning Objectives
 
 - The technical process of creating inscriptions
-- Using the js-1sat-ord library for ordinal creation
+- Using the wallet-native `inscribe` action and `1sat ordinals mint`
 - How to structure inscription transactions properly
 - Handling different content types and sizes
 - UTXO management for ordinals
 
 ## Inscription Mechanics
 
-Creating an ordinal inscription involves embedding data directly into a Bitcoin transaction output in a way that makes it trackable and transferable. This lesson covers how this process works and how to implement it using the js-1sat-ord library.
+Creating an ordinal inscription involves embedding data directly into a Bitcoin transaction output in a way that makes it trackable and transferable. The current path is `@1sat/actions`, which delegates funding and signing to a BRC-100 wallet. The `1sat` CLI exposes the same workflow for shell use.
 
 ## Understanding Inscription Structure
 
@@ -18,35 +18,95 @@ Creating an ordinal inscription involves embedding data directly into a Bitcoin 
 
 An ordinal inscription is created by constructing a special Bitcoin script that contains:
 
-1. **Data carrier markers** (OP_FALSE, OP_IF, OP_ENDIF)
+1. **Envelope markers** (`OP_0`, `OP_IF`, `OP_ENDIF`)
 2. **Content type declaration** (MIME type)
-3. **The actual content** (base64 encoded)
-4. **Optional metadata** (JSON)
+3. **The actual content bytes** (the action decodes its base64 request field)
+4. **Optional script suffixes**, such as MAP or SIGMA
 
 ```javascript
 // Basic inscription structure
-{
-  "satoshis": 1,           // Minimal value to track
-  "script": {
-    "OP_FALSE": true,      // Marks as unspendable data
-    "OP_IF": true,         // Conditional section
-    "ord": true,           // Protocol identifier
-    "contentType": "image/png",
-    "content": "<base64-data>",
-    "OP_ENDIF": true       // End conditional
+const inscriptionOutput = {
+  satoshis: 1,
+  script: {
+    OP_0: true,
+    OP_IF: true,
+    ord: true,
+    contentType: 'image/png',
+    content: '<image-bytes>',
+    OP_ENDIF: true
   }
-}
+};
 ```
 
 ### Why This Structure?
 
-The OP_FALSE...OP_IF...OP_ENDIF pattern creates a script that:
+The `OP_0 ... OP_IF ... OP_ENDIF` pattern creates a script envelope that:
 - Is valid Bitcoin script
 - Doesn't execute the data section
 - Can be parsed by ordinal indexers
 - Allows the 1 satoshi to be tracked and transferred
 
-## Setting Up js-1sat-ord
+## Current Wallet-Native Path
+
+### Installation and CLI
+
+```bash
+bun add @1sat/actions
+bun add -g @1sat/cli
+
+1sat init
+1sat ordinals mint --file ./art.svg --type image/svg+xml
+1sat ordinals list
+```
+
+The CLI detects common MIME types when `--type` is omitted. It also keeps payment selection, change, signing, and broadcasting inside the configured wallet.
+
+### Application API
+
+`inscribe.execute` takes base64 content plus a MIME type. `map` is optional MAP metadata, `destination` can select an address or counterparty, and `signWithBAP` requests SIGMA authorship.
+
+```typescript
+import { createContext, inscribe } from '@1sat/actions'
+
+const ctx = createContext(wallet, { chain: 'main' })
+
+const result = await inscribe.execute(ctx, {
+  base64Content: Buffer.from('Hello, 1Sat Ordinals!').toString('base64'),
+  contentType: 'text/plain',
+  map: {
+    app: 'ordinal-course',
+    type: 'post',
+    name: 'First inscription'
+  }
+})
+
+if (result.error) throw new Error(result.error)
+console.log('Origin outpoint:', `${result.txid}_0`)
+```
+
+To send directly to a P2PKH address, add `destination: { address: recipientAddress }`. Omit `destination` to derive a wallet-owned output.
+
+### File Content
+
+```typescript
+import { readFile } from 'node:fs/promises'
+import { createContext, inscribe } from '@1sat/actions'
+
+const bytes = await readFile('./my-image.png')
+const result = await inscribe.execute(createContext(wallet), {
+  base64Content: bytes.toString('base64'),
+  contentType: 'image/png',
+  map: { app: 'ordinal-course', type: 'art', name: 'My image' }
+})
+
+if (result.error) throw new Error(result.error)
+```
+
+The action rejects content larger than the SDK's configured inscription limit. Optimize content before calling the action and let the wallet calculate the actual transaction fee.
+
+## Legacy `js-1sat-ord` Migration Reference
+
+The rest of this lesson documents the older standalone-key workflow for readers maintaining existing applications. New code should use the wallet-native action or CLI above. These examples require manual UTXO and private-key handling and are not the primary course path.
 
 ### Installation
 
@@ -92,7 +152,7 @@ interface Destination {
 }
 ```
 
-## Creating Your First Inscription
+## Legacy: Creating an Inscription
 
 ### Step 1: Prepare Your Keys and Address
 
@@ -210,7 +270,8 @@ const { tx, spentOutpoints, payChange } = await createOrdinals(config);
 
 console.log('Transaction created');
 console.log('Estimated size:', tx.toHex().length / 2, 'bytes');
-console.log('Fee:', payUtxos[0].satoshis - payChange - 1, 'satoshis');
+const changeSatoshis = payChange?.satoshis ?? 0;
+console.log('Fee:', payUtxos[0].satoshis - changeSatoshis - 1, 'satoshis');
 
 // Broadcast the transaction
 const broadcastResult = await tx.broadcast(oneSatBroadcaster());
@@ -225,7 +286,7 @@ if (broadcastResult.status === 'success') {
 }
 ```
 
-## Creating Multiple Inscriptions in One Transaction
+## Legacy: Creating Multiple Inscriptions in One Transaction
 
 You can create multiple ordinals in a single transaction for efficiency:
 
@@ -287,7 +348,7 @@ async function createOptimizedImageInscription(imagePath: string) {
   console.log(`Optimized size: ${sizeKB.toFixed(2)} KB`);
 
   // Estimate cost
-  const estimatedFee = Math.ceil((optimizedImage.length + 150) * 0.5);
+  const estimatedFee = Math.ceil(((optimizedImage.length + 150) / 1000) * 50);
   console.log(`Estimated fee: ${estimatedFee} satoshis`);
 
   // Create inscription
@@ -492,7 +553,7 @@ async function safeCreateInscription(
     console.error('Inscription creation failed:', error);
     return {
       success: false,
-      error: error.message
+      error: error instanceof Error ? error.message : 'Unknown error'
     };
   }
 }
@@ -610,7 +671,7 @@ Create a series of 5 numbered inscriptions in one transaction:
    - c) To prevent accidentally spending ordinals
    - d) To save on fees
 
-3. **What encoding is required for inscription content in js-1sat-ord?**
+3. **What encoding does the current `inscribe` action accept for inscription content?**
    - a) Hexadecimal
    - b) Base64
    - c) UTF-8
@@ -631,9 +692,9 @@ Create a series of 5 numbered inscriptions in one transaction:
 ## Key Takeaways
 
 1. **Ordinal inscriptions use a specific Bitcoin script structure** that marks data as valid but non-executing
-2. **js-1sat-ord simplifies inscription creation** with high-level functions and proper UTXO management
-3. **Always use base64 encoding** for content in js-1sat-ord
-4. **Separate keys for payments and ordinals** is a critical best practice
+2. **`@1sat/actions` is the primary application API** and works through a BRC-100 wallet
+3. **The `inscribe` request carries base64 content** plus its MIME type
+4. **Wallet-native actions avoid exposing application-managed payment and ordinal private keys**
 5. **Batching inscriptions** in single transactions reduces overhead and costs
 6. **Proper error handling** prevents loss of funds and failed inscriptions
 7. **Content optimization** reduces costs and improves efficiency
@@ -642,13 +703,15 @@ Create a series of 5 numbered inscriptions in one transaction:
 
 In the next lesson, we'll explore how to create collections, implement proper metadata schemas, and build relationships between ordinals using parent-child references and collection structures.
 
-[→ Continue to Lesson 7.3: Collections and Metadata](./lesson-03-collections-metadata.md)
+[→ Continue to Lesson 3.3: Collections and Metadata](./lesson-03-collections-metadata.md)
 
 ---
 
 ## Additional Resources
 
-- [js-1sat-ord Documentation](https://www.npmjs.com/package/js-1sat-ord)
+- [`@1sat/actions`](https://www.npmjs.com/package/@1sat/actions)
+- [`@1sat/cli`](https://www.npmjs.com/package/@1sat/cli)
+- [`js-1sat-ord`](https://www.npmjs.com/package/js-1sat-ord) (legacy migration reference)
 - [1Sat Ordinals Protocol Spec](https://docs.1satordinals.com/protocol-specification)
 - [WhatsOnChain API](https://developers.whatsonchain.com/)
 - [Content Type Reference](https://developer.mozilla.org/en-US/docs/Web/HTTP/Basics_of_HTTP/MIME_types)

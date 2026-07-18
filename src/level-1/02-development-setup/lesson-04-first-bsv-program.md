@@ -127,7 +127,7 @@ export function displayKeyInfo(privateKey: PrivateKey): void {
   console.log('==================');
   console.log(`Private Key (WIF):  ${privateKey.toWif()}`);
   console.log(`Private Key (Hex):  ${privateKey.toHex()}`);
-  console.log(`Public Key (Hex):   ${publicKey.toHex()}`);
+  console.log(`Public Key (Hex):   ${publicKey.toDER('hex')}`);
   console.log(`Address:            ${address}`);
   console.log('==================\n');
 }
@@ -352,10 +352,10 @@ export function displayTransactionInfo(tx: Transaction): void {
 
 /**
  * Calculate transaction fee
- * Standard: 50 satoshis per byte
+ * Example policy: 50 satoshis per kilobyte
  */
-export function calculateFee(txSizeBytes: number, satsPerByte = 50): number {
-  return txSizeBytes * satsPerByte;
+export function calculateFee(txSizeBytes: number, satsPerKilobyte = 50): number {
+  return Math.ceil((txSizeBytes * satsPerKilobyte) / 1000);
 }
 
 /**
@@ -363,15 +363,12 @@ export function calculateFee(txSizeBytes: number, satsPerByte = 50): number {
  */
 export function displayFeeInfo(txSizeBytes: number): void {
   const fee = calculateFee(txSizeBytes);
-  const feeUSD = (fee / 100000000) * 50; // Assuming $50/BSV
-
   console.log('\n Fee Information');
   console.log('=================');
   console.log(`Transaction Size: ${txSizeBytes} bytes`);
-  console.log(`Fee Rate: 50 sat/byte`);
+  console.log(`Fee Rate: 50 sat/KB`);
   console.log(`Total Fee: ${fee} satoshis`);
   console.log(`Fee (BSV): ${(fee / 100000000).toFixed(8)} BSV`);
-  console.log(`Fee (USD): $${feeUSD.toFixed(4)}`);
   console.log('=================\n');
 }
 ```
@@ -499,10 +496,9 @@ Step 3: Understanding transaction fees...
  Fee Information
 =================
 Transaction Size: 250 bytes
-Fee Rate: 50 sat/byte
-Total Fee: 12500 satoshis
-Fee (BSV): 0.00012500 BSV
-Fee (USD): $0.0063
+Fee Rate: 50 sat/KB
+Total Fee: 13 satoshis
+Fee (BSV): 0.00000013 BSV
 =================
 
   Security Reminder
@@ -697,11 +693,11 @@ export function generateKey(): PrivateKey {
    - c) 500 bytes
    - d) 1000 bytes
 
-4. **What is the standard fee rate for BSV transactions?**
-   - a) 1 sat/byte
-   - b) 10 sat/byte
-   - c) 50 sat/byte
-   - d) 100 sat/byte
+4. **Which unit does the SDK's fee model use?**
+   - a) BSV per input
+   - b) Satoshis per output
+   - c) Satoshis per kilobyte
+   - d) US dollars per transaction
 
 5. **Should you share your private key?**
    - a) Yes, for collaboration
@@ -738,4 +734,3 @@ Continue to [Lesson 2.5: Debugging BSV Applications](./lesson-05-debugging.md) t
 - [@bsv/sdk Examples](https://github.com/bitcoin-sv/ts-sdk/tree/master/examples)
 - [Bitcoin Script Reference](https://wiki.bitcoinsv.io/index.php/Script)
 - [BSV Transaction Structure](https://wiki.bitcoinsv.io/index.php/Transactions)
-

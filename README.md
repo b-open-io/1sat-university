@@ -83,7 +83,7 @@ Choose your path based on your background:
 - **Languages**: TypeScript, JavaScript, Go, Python
 - **Runtimes**: Node.js, Bun, Deno
 - **Frameworks**: Next.js, React, Express, Elysia
-- **BSV Libraries**: @bsv/sdk, go-sdk, bitcoin-auth, js-1sat-ord
+- **BSV Libraries and tools**: @bsv/sdk, go-sdk, bitcoin-auth, js-1sat-ord, @1sat/cli
 - **Protocols**: BMAP, BAP, BRC standards, MCP
 - **Tools**: Docker, Redis, PostgreSQL, Git
 

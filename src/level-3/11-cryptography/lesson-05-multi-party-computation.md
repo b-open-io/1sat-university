@@ -749,18 +749,11 @@ class MPCSecurity {
 
 ## Production MPC Libraries
 
-For real applications:
-
-```bash
-# TSS (Threshold Signature Scheme)
-npm install @tss-lib/tss
-
-# ZenGo's threshold ECDSA
-npm install @zengo-x/multi-party-ecdsa
-
-# Binance's TSS library
-npm install @binance-chain/tss-lib
-```
+The package names previously shown here were not verified install targets.
+Treat threshold ECDSA/MPC integration as security research: select an audited,
+maintained implementation for your runtime, verify its curve and signature
+format against BSV requirements, and commission an independent review. The
+educational sketches in this lesson are not production custody code.
 
 ## Hands-On Exercise 1: Two-Party Wallet
 

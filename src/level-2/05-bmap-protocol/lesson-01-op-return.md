@@ -66,28 +66,46 @@ The `OP_FALSE OP_RETURN` pattern (also called "false return") is important:
 ### Simple Text Data
 
 ```typescript
-import { Script, Transaction, PrivateKey, P2PKH } from '@bsv/sdk'
+import {
+  Script,
+  OP,
+  Transaction,
+  PrivateKey,
+  P2PKH,
+  SatoshisPerKilobyte
+} from '@bsv/sdk'
 
 // Create a simple text OP_RETURN
 const createTextData = (message: string) => {
   const script = new Script()
-  script.writeOpCode(Script.OpCode.OP_FALSE)
-  script.writeOpCode(Script.OpCode.OP_RETURN)
-  script.writeBuffer(Buffer.from(message, 'utf8'))
+  script.writeOpCode(OP.OP_FALSE)
+  script.writeOpCode(OP.OP_RETURN)
+  script.writeBin(Buffer.from(message, 'utf8'))
 
   return script
 }
 
 // Use in a transaction
 const privateKey = PrivateKey.fromWif('your-wif')
+const p2pkh = new P2PKH()
 const tx = new Transaction()
-  .from(utxos)
-  .to('change-address', changeSatoshis)
-  .addOutput({
-    satoshis: 0,  // OP_RETURN outputs typically have 0 satoshis
-    script: createTextData('Hello, BSV!')
+
+for (const utxo of utxos) {
+  const sourceTransaction = Transaction.fromHex(utxo.sourceTransactionHex)
+  tx.addInput({
+    sourceTransaction,
+    sourceOutputIndex: utxo.vout,
+    unlockingScriptTemplate: p2pkh.unlock(privateKey)
   })
-  .sign(privateKey)
+}
+
+tx.addOutput({
+  satoshis: 0,
+  lockingScript: createTextData('Hello, BSV!')
+})
+tx.addP2PKHOutput(privateKey.toAddress()) // change
+await tx.fee(new SatoshisPerKilobyte(100))
+await tx.sign()
 ```
 
 ### Multiple Data Chunks
@@ -97,16 +115,16 @@ BMAP protocols use multiple data chunks for structure:
 ```typescript
 const createMultiChunkData = () => {
   const script = new Script()
-  script.writeOpCode(Script.OpCode.OP_FALSE)
-  script.writeOpCode(Script.OpCode.OP_RETURN)
+  script.writeOpCode(OP.OP_FALSE)
+  script.writeOpCode(OP.OP_RETURN)
 
   // Protocol identifier
-  script.writeBuffer(Buffer.from('19HxigV4QyBv3tHpQVcUEQyq1pzZVdoAut', 'utf8'))
+  script.writeBin(Buffer.from('19HxigV4QyBv3tHpQVcUEQyq1pzZVdoAut', 'utf8'))
 
   // Data chunks
-  script.writeBuffer(Buffer.from('{"key":"value"}', 'utf8'))
-  script.writeBuffer(Buffer.from('text/plain', 'utf8'))
-  script.writeBuffer(Buffer.from('utf8', 'utf8'))
+  script.writeBin(Buffer.from('{"key":"value"}', 'utf8'))
+  script.writeBin(Buffer.from('text/plain', 'utf8'))
+  script.writeBin(Buffer.from('utf8', 'utf8'))
 
   return script
 }
@@ -123,14 +141,14 @@ const createBinaryData = (filePath: string) => {
   const fileData = readFileSync(filePath)
 
   const script = new Script()
-  script.writeOpCode(Script.OpCode.OP_FALSE)
-  script.writeOpCode(Script.OpCode.OP_RETURN)
+  script.writeOpCode(OP.OP_FALSE)
+  script.writeOpCode(OP.OP_RETURN)
 
   // For large files, you may need to chunk the data
   const chunkSize = 100000 // 100KB chunks
   for (let i = 0; i < fileData.length; i += chunkSize) {
     const chunk = fileData.subarray(i, Math.min(i + chunkSize, fileData.length))
-    script.writeBuffer(chunk)
+    script.writeBin(chunk)
   }
 
   return script
@@ -144,25 +162,26 @@ const createBinaryData = (filePath: string) => {
 ```typescript
 const parseOpReturn = (tx: Transaction) => {
   const dataOutputs = tx.outputs.filter(output => {
-    const script = output.script
+    const script = output.lockingScript
     if (!script) return false
 
     // Check for OP_FALSE OP_RETURN pattern
     const chunks = script.chunks
     return chunks.length >= 2 &&
-           chunks[0].opCodeNum === Script.OpCode.OP_FALSE &&
-           chunks[1].opCodeNum === Script.OpCode.OP_RETURN
+           chunks[0].op === OP.OP_FALSE &&
+           chunks[1].op === OP.OP_RETURN
   })
 
   return dataOutputs.map(output => {
-    const chunks = output.script.chunks.slice(2) // Skip OP_FALSE and OP_RETURN
+    const chunks = output.lockingScript.chunks.slice(2) // Skip OP_FALSE and OP_RETURN
 
     return chunks.map(chunk => {
-      if (chunk.buf) {
+      if (chunk.data) {
+        const buffer = Buffer.from(chunk.data)
         return {
-          hex: chunk.buf.toString('hex'),
-          utf8: chunk.buf.toString('utf8'),
-          buffer: chunk.buf
+          hex: buffer.toString('hex'),
+          utf8: buffer.toString('utf8'),
+          buffer
         }
       }
       return null
@@ -299,10 +318,10 @@ const compressAndStore = (data: string) => {
   const compressed = gzipSync(Buffer.from(data, 'utf8'))
 
   const script = new Script()
-  script.writeOpCode(Script.OpCode.OP_FALSE)
-  script.writeOpCode(Script.OpCode.OP_RETURN)
-  script.writeBuffer(Buffer.from('gzip', 'utf8')) // Encoding indicator
-  script.writeBuffer(compressed)
+  script.writeOpCode(OP.OP_FALSE)
+  script.writeOpCode(OP.OP_RETURN)
+  script.writeBin(Buffer.from('gzip', 'utf8')) // Encoding indicator
+  script.writeBin(compressed)
 
   console.log('Original size:', data.length)
   console.log('Compressed size:', compressed.length)
@@ -322,13 +341,13 @@ const validateOpReturn = (script: Script): boolean => {
 
   // Must start with OP_FALSE OP_RETURN
   if (chunks.length < 2) return false
-  if (chunks[0].opCodeNum !== Script.OpCode.OP_FALSE) return false
-  if (chunks[1].opCodeNum !== Script.OpCode.OP_RETURN) return false
+  if (chunks[0].op !== OP.OP_FALSE) return false
+  if (chunks[1].op !== OP.OP_RETURN) return false
 
   // Check for reasonable data size (example: max 10MB per chunk)
   const MAX_CHUNK_SIZE = 10 * 1024 * 1024
   for (let i = 2; i < chunks.length; i++) {
-    if (chunks[i].buf && chunks[i].buf.length > MAX_CHUNK_SIZE) {
+    if (chunks[i].data && chunks[i].data.length > MAX_CHUNK_SIZE) {
       return false
     }
   }
@@ -365,11 +384,11 @@ const validateContent = (contentType: string, data: Buffer): boolean => {
 ```typescript
 const timestampDocument = async (documentHash: string) => {
   const script = new Script()
-  script.writeOpCode(Script.OpCode.OP_FALSE)
-  script.writeOpCode(Script.OpCode.OP_RETURN)
-  script.writeBuffer(Buffer.from('TIMESTAMP', 'utf8'))
-  script.writeBuffer(Buffer.from(documentHash, 'hex'))
-  script.writeBuffer(Buffer.from(new Date().toISOString(), 'utf8'))
+  script.writeOpCode(OP.OP_FALSE)
+  script.writeOpCode(OP.OP_RETURN)
+  script.writeBin(Buffer.from('TIMESTAMP', 'utf8'))
+  script.writeBin(Buffer.from(documentHash, 'hex'))
+  script.writeBin(Buffer.from(new Date().toISOString(), 'utf8'))
 
   // Transaction timestamp is in the block header
   return script
@@ -381,11 +400,11 @@ const timestampDocument = async (documentHash: string) => {
 ```typescript
 const createAnnouncement = (message: string, category: string) => {
   const script = new Script()
-  script.writeOpCode(Script.OpCode.OP_FALSE)
-  script.writeOpCode(Script.OpCode.OP_RETURN)
-  script.writeBuffer(Buffer.from('ANNOUNCE', 'utf8'))
-  script.writeBuffer(Buffer.from(category, 'utf8'))
-  script.writeBuffer(Buffer.from(message, 'utf8'))
+  script.writeOpCode(OP.OP_FALSE)
+  script.writeOpCode(OP.OP_RETURN)
+  script.writeBin(Buffer.from('ANNOUNCE', 'utf8'))
+  script.writeBin(Buffer.from(category, 'utf8'))
+  script.writeBin(Buffer.from(message, 'utf8'))
 
   return script
 }
@@ -396,13 +415,13 @@ const createAnnouncement = (message: string, category: string) => {
 ```typescript
 const trackProduct = (productId: string, location: string, status: string) => {
   const script = new Script()
-  script.writeOpCode(Script.OpCode.OP_FALSE)
-  script.writeOpCode(Script.OpCode.OP_RETURN)
-  script.writeBuffer(Buffer.from('SUPPLY_CHAIN', 'utf8'))
-  script.writeBuffer(Buffer.from(productId, 'utf8'))
-  script.writeBuffer(Buffer.from(location, 'utf8'))
-  script.writeBuffer(Buffer.from(status, 'utf8'))
-  script.writeBuffer(Buffer.from(Date.now().toString(), 'utf8'))
+  script.writeOpCode(OP.OP_FALSE)
+  script.writeOpCode(OP.OP_RETURN)
+  script.writeBin(Buffer.from('SUPPLY_CHAIN', 'utf8'))
+  script.writeBin(Buffer.from(productId, 'utf8'))
+  script.writeBin(Buffer.from(location, 'utf8'))
+  script.writeBin(Buffer.from(status, 'utf8'))
+  script.writeBin(Buffer.from(Date.now().toString(), 'utf8'))
 
   return script
 }
@@ -413,33 +432,39 @@ const trackProduct = (productId: string, location: string, status: string) => {
 ### Create Your First OP_RETURN Transaction
 
 ```typescript
-import { Transaction, PrivateKey, P2PKH, Script } from '@bsv/sdk'
+import {
+  Transaction,
+  PrivateKey,
+  P2PKH,
+  Script,
+  OP,
+  SatoshisPerKilobyte
+} from '@bsv/sdk'
 
 // 1. Create the OP_RETURN script
 const message = 'Hello from 1Sat University!'
 
 const dataScript = new Script()
-dataScript.writeOpCode(Script.OpCode.OP_FALSE)
-dataScript.writeOpCode(Script.OpCode.OP_RETURN)
-dataScript.writeBuffer(Buffer.from(message, 'utf8'))
+dataScript.writeOpCode(OP.OP_FALSE)
+dataScript.writeOpCode(OP.OP_RETURN)
+dataScript.writeBin(Buffer.from(message, 'utf8'))
 
 // 2. Build transaction
 const privateKey = PrivateKey.fromWif('your-wif-here')
 const address = privateKey.toAddress().toString()
+const p2pkh = new P2PKH()
+const sourceTransaction = Transaction.fromHex(sourceTransactionHex)
 
 const tx = new Transaction()
-  .from([{
-    txid: 'previous-txid',
-    vout: 0,
-    satoshis: 10000,
-    script: new P2PKH().lock(address).toHex()
-  }])
-  .addOutput({
-    satoshis: 0,
-    script: dataScript
-  })
-  .change(address)
-  .sign(privateKey)
+tx.addInput({
+  sourceTransaction,
+  sourceOutputIndex: 0,
+  unlockingScriptTemplate: p2pkh.unlock(privateKey)
+})
+tx.addOutput({ satoshis: 0, lockingScript: dataScript })
+tx.addP2PKHOutput(address) // change
+await tx.fee(new SatoshisPerKilobyte(100))
+await tx.sign()
 
 console.log('Transaction hex:', tx.toHex())
 console.log('Transaction ID:', tx.id('hex'))

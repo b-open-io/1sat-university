@@ -1,4 +1,4 @@
-# Lesson 7.5: Advanced Ordinals
+# Lesson 3.5: Advanced Ordinals
 
 ## Learning Objectives
 
@@ -9,7 +9,38 @@
 - Creating multi-layered ordinal compositions
 - Building ordinals that reference and compose other ordinals
 
+## Current SDK Path
+
+Use `inscribe` for standalone recursive HTML or assets. Use `mintCollection` and `mintCollectionItem` when the relationship is a collection: the item action writes both the binary parent field and the implemented MAP collection metadata.
+
+Collection actions apply SIGMA and require a published BAP identity. Initialize it once with `1sat identity create` before running the collection-item example.
+
+```typescript
+import { createContext, inscribe, mintCollectionItem } from '@1sat/actions'
+
+const ctx = createContext(wallet, { chain: 'main' })
+
+const recursiveHtml = await inscribe.execute(ctx, {
+  base64Content: Buffer.from(html).toString('base64'),
+  contentType: 'text/html',
+  map: { app: 'recursive-demo', type: 'ord', name: 'Composable page' }
+})
+
+const collectionItem = await mintCollectionItem.execute(ctx, {
+  base64Content: Buffer.from(html).toString('base64'),
+  contentType: 'text/html',
+  name: 'Composable item #1',
+  collectionId,
+  mintNumber: 1,
+  traits: [{ name: 'Layout', value: 'Layered' }]
+})
+```
+
+For files that do not need custom preprocessing, the CLI is the shortest path: `1sat ordinals mint --file ./app.html --type text/html`.
+
 ## Parent-Child Inscriptions
+
+The `js-1sat-ord` snippets below are legacy migration examples for standalone-key applications. New application code should use the actions above. In this legacy API, MAP belongs in the top-level `metaData` configuration field, not inside the inscription object.
 
 ### Understanding the Relationship
 
@@ -36,7 +67,11 @@ Child Inscriptions (Items)
 ### Creating a Parent Inscription
 
 ```typescript
-import { createOrdinals, oneSatBroadcaster } from 'js-1sat-ord';
+import {
+  createOrdinals,
+  fetchPayUtxos,
+  oneSatBroadcaster
+} from 'js-1sat-ord';
 import { PrivateKey } from '@bsv/sdk';
 
 async function createParentLibrary(
@@ -179,13 +214,14 @@ async function createChildItem(
 
   const inscription = {
     dataB64: Buffer.from(childHtml).toString('base64'),
-    contentType: 'text/html',
-    map: {
+    contentType: 'text/html'
+  };
+
+  const metaData = {
       app: 'my-collection',
       type: 'ord',
       parent: parentId,  // Reference parent
       number: itemNumber.toString()
-    }
   };
 
   const paymentAddress = paymentPk.toAddress().toString();
@@ -197,7 +233,8 @@ async function createChildItem(
       address: ordinalAddress,
       inscription
     }],
-    paymentPk
+    paymentPk,
+    metaData
   };
 
   const { tx } = await createOrdinals(config);
@@ -271,12 +308,13 @@ async function createRecursiveOrdinal(
 
   const inscription = {
     dataB64: Buffer.from(html).toString('base64'),
-    contentType: 'text/html',
-    map: {
+    contentType: 'text/html'
+  };
+
+  const metaData = {
       app: 'recursive-ordinal',
       type: 'ord',
       references: referencedOrdinalIds.join(',')
-    }
   };
 
   const paymentAddress = paymentPk.toAddress().toString();
@@ -288,7 +326,8 @@ async function createRecursiveOrdinal(
       address: ordinalAddress,
       inscription
     }],
-    paymentPk
+    paymentPk,
+    metaData
   };
 
   const { tx } = await createOrdinals(config);
@@ -324,12 +363,13 @@ async function createTraitLayers(
   for (const [traitName, svgContent] of Object.entries(traits)) {
     const inscription = {
       dataB64: Buffer.from(svgContent).toString('base64'),
-      contentType: 'image/svg+xml',
-      map: {
+      contentType: 'image/svg+xml'
+    };
+
+    const metaData = {
         app: 'avatar-traits',
         type: 'trait',
         trait: traitName
-      }
     };
 
     const payUtxos = await fetchPayUtxos(paymentPk.toAddress().toString());
@@ -337,7 +377,8 @@ async function createTraitLayers(
     const config = {
       utxos: payUtxos,
       destinations: [{ address: ordinalAddress, inscription }],
-      paymentPk
+      paymentPk,
+      metaData
     };
 
     const { tx } = await createOrdinals(config);
@@ -406,12 +447,13 @@ async function createCompositeAvatar(
 
   const inscription = {
     dataB64: Buffer.from(compositeHtml).toString('base64'),
-    contentType: 'text/html',
-    map: {
+    contentType: 'text/html'
+  };
+
+  const metaData = {
       app: 'avatar-composite',
       type: 'ord',
       traits: JSON.stringify(traitIds)
-    }
   };
 
   const payUtxos = await fetchPayUtxos(paymentPk.toAddress().toString());
@@ -419,7 +461,8 @@ async function createCompositeAvatar(
   const config = {
     utxos: payUtxos,
     destinations: [{ address: ordinalAddress, inscription }],
-    paymentPk
+    paymentPk,
+    metaData
   };
 
   const { tx } = await createOrdinals(config);
@@ -443,8 +486,8 @@ ORDFS provides a standardized way to reference and access ordinal content:
 
 **URL Formats**:
 - `/content/[txid]_[vout]` - Access inscription content
-- `/content/[txid]_[vout]/metadata` - Access metadata
-- `/preview/[txid]_[vout]` - Preview (if supported)
+- `/[txid]_[vout]` - Direct content access
+- `/preview/[base64-html]` - Preview base64-encoded HTML before inscription
 
 **HTTP Gateway**: `https://ordfs.network`
 
@@ -518,12 +561,13 @@ async function createDynamicOrdinal(
 
   const inscription = {
     dataB64: Buffer.from(html).toString('base64'),
-    contentType: 'text/html',
-    map: {
+    contentType: 'text/html'
+  };
+
+  const metaData = {
       app: 'dynamic-ordinal',
       type: 'ord',
       registry: JSON.stringify(contentRegistry)
-    }
   };
 
   const payUtxos = await fetchPayUtxos(paymentPk.toAddress().toString());
@@ -531,7 +575,8 @@ async function createDynamicOrdinal(
   const config = {
     utxos: payUtxos,
     destinations: [{ address: ordinalAddress, inscription }],
-    paymentPk
+    paymentPk,
+    metaData
   };
 
   const { tx } = await createOrdinals(config);
@@ -652,12 +697,13 @@ async function createOnChainGame(
 
   const inscription = {
     dataB64: Buffer.from(gameHtml).toString('base64'),
-    contentType: 'text/html',
-    map: {
+    contentType: 'text/html'
+  };
+
+  const metaData = {
       app: 'onchain-games',
       type: 'game',
       name: 'snake'
-    }
   };
 
   const payUtxos = await fetchPayUtxos(paymentPk.toAddress().toString());
@@ -665,7 +711,8 @@ async function createOnChainGame(
   const config = {
     utxos: payUtxos,
     destinations: [{ address: ordinalAddress, inscription }],
-    paymentPk
+    paymentPk,
+    metaData
   };
 
   const { tx } = await createOrdinals(config);
@@ -745,12 +792,13 @@ async function createGenerativeArt(
 
   const inscription = {
     dataB64: Buffer.from(artHtml).toString('base64'),
-    contentType: 'text/html',
-    map: {
+    contentType: 'text/html'
+  };
+
+  const metaData = {
       app: 'generative-art',
       type: 'art',
       seed: seed.toString()
-    }
   };
 
   const payUtxos = await fetchPayUtxos(paymentPk.toAddress().toString());
@@ -758,7 +806,8 @@ async function createGenerativeArt(
   const config = {
     utxos: payUtxos,
     destinations: [{ address: ordinalAddress, inscription }],
-    paymentPk
+    paymentPk,
+    metaData
   };
 
   const { tx } = await createOrdinals(config);
@@ -776,10 +825,10 @@ async function createGenerativeArt(
 
 ```typescript
 // Bad: Duplicate large libraries in every child
-const child = `<script>${largeLibrary}</script>`;
+const childWithInlineLibrary = `<script>${largeLibrary}</script>`;
 
 // Good: Reference shared parent
-const child = `<script src="/content/${parentLibraryId}"></script>`;
+const childWithReference = `<script src="/content/${parentLibraryId}"></script>`;
 ```
 
 ### 2. Handle Loading States
@@ -913,7 +962,7 @@ Create 10 generative art pieces with different seeds:
 You've completed the 1Sat Ordinals module. You now understand:
 
 - How ordinals work and differ from traditional NFTs
-- Creating various inscription types with js-1sat-ord
+- Creating various inscription types with wallet-native actions
 - Building collections with proper metadata
 - Trading and transferring ordinals
 - Advanced techniques like recursion and composition
@@ -931,7 +980,7 @@ You've completed the 1Sat Ordinals module. You now understand:
 ## Additional Resources
 
 - [1Sat Ordinals Advanced Guide](https://docs.1satordinals.com/advanced)
-- [ORDFS Specification](https://ordfs.network/docs)
+- [ORDFS Server and route documentation](https://github.com/b-open-io/ordfs-server)
 - [Recursive Inscription Examples](https://1satordinals.com/recursive)
 - [Generative Art on BSV](https://generativeart.bsv.com)
 - [Interactive Ordinals Showcase](https://1satordinals.com/interactive)

@@ -646,31 +646,45 @@ export async function GET() {
 ### Transaction Event Processor
 
 ```typescript
-import { EventSource } from 'eventsource'
+import {
+  JungleBusClient,
+  type JungleBusSubscription,
+  type Transaction as JungleBusTransaction
+} from '@gorillapool/js-junglebus'
 
 class BSVEventProcessor {
-  private eventSource: EventSource | null = null
+  private jungleBus = new JungleBusClient('junglebus.gorillapool.io', {
+    protocol: 'protobuf',
+    useSSL: true
+  })
+  private subscription: JungleBusSubscription | null = null
   private queue: WebhookEventQueue
 
   constructor() {
     this.queue = new WebhookEventQueue()
   }
 
-  start() {
-    // Subscribe to JungleBus for real-time transactions
-    this.eventSource = new EventSource(
-      'https://junglebus.gorillapool.io/v1/subscribe/mempool'
-    )
+  async start() {
+    const subscriptionId = process.env.JUNGLEBUS_SUBSCRIPTION_ID
+    if (!subscriptionId) throw new Error('JUNGLEBUS_SUBSCRIPTION_ID is required')
 
-    this.eventSource.onmessage = async (event) => {
-      const txData = JSON.parse(event.data)
-      await this.processTransaction(txData)
-    }
+    const tip = await fetch(
+      'https://junglebus.gorillapool.io/v1/block_header/tip'
+    ).then((response) => response.json() as Promise<{ height: number }>)
+
+    this.subscription = await this.jungleBus.Subscribe(
+      subscriptionId,
+      tip.height,
+      (event) => void this.processTransaction(event),
+      undefined,
+      (error) => console.error('JungleBus error:', error),
+      (event) => void this.processTransaction(event)
+    )
 
     console.log('BSV event processor started')
   }
 
-  private async processTransaction(txData: any): Promise<void> {
+  private async processTransaction(txData: JungleBusTransaction): Promise<void> {
     const tx = Transaction.fromHex(txData.transaction)
     const txid = tx.id('hex')
 
@@ -687,7 +701,7 @@ class BSVEventProcessor {
         type: eventType,
         timestamp: Date.now(),
         data: {
-          txid,
+          txid: txData.id,
           transaction: txData.transaction,
           blockHeight: txData.block_height,
           outputs: tx.outputs.map((out, i) => ({
@@ -756,7 +770,8 @@ class BSVEventProcessor {
   }
 
   stop() {
-    this.eventSource?.close()
+    this.subscription?.UnSubscribe()
+    this.subscription = null
   }
 }
 ```

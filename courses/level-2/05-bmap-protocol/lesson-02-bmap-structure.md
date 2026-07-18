@@ -26,14 +26,15 @@ Transaction Output:
 ```
 
 ### 2. Standard Prefixes
-Each protocol has a unique Bitcoin address as its identifier:
+BitCom protocols use a pushed identifier. Most are Bitcoin addresses; SIGMA uses
+the literal string `SIGMA`.
 
-| Protocol | Prefix Address | Purpose |
+| Protocol | Identifier | Purpose |
 |----------|----------------|---------|
 | **B://** | `19HxigV4QyBv3tHpQVcUEQyq1pzZVdoAut` | File/content storage |
 | **MAP** | `1PuQa7K62MiKCtssSLKy1kh56WWU7MtUR5` | Key-value metadata |
 | **AIP** | `15PciHG22SNLQJXMoSUaWVi7WSqc7hCfva` | Author identity |
-| **SIGMA** | `1SigmaAip9CrRwLuWvZSpUDqji1YWJSnr` | Identity signing |
+| **SIGMA** | `SIGMA` | Authorship bound to transaction inputs and output data |
 | **BAP** | `1BAPSuaPnfGnSBM3GLV9yhxUdYe4vGbdMT` | Attestation protocol |
 
 ### 3. Pipe-Separated Format
@@ -166,135 +167,51 @@ BITCOIN_ECDSA                        (algorithm)
 
 **Example:**
 ```typescript
-import { PrivateKey, Hash, Signature } from '@bsv/sdk'
+import { AIP, AIP_PREFIX, PrivateKeySigner } from '@1sat/templates'
+import { PrivateKey } from '@bsv/sdk'
 
-const createAIPSignature = (dataChunks: Buffer[], privateKey: PrivateKey) => {
-  // Concatenate all data
-  const combined = Buffer.concat(dataChunks)
-
-  // Hash the data
-  const hash = Hash.sha256(combined)
-
-  // Sign
-  const signature = privateKey.sign(hash)
-
-  // Get address
-  const address = privateKey.toAddress().toString()
-
+const createAIPSignature = async (data: number[], privateKey: PrivateKey) => {
+  const aip = await AIP.sign(data, new PrivateKeySigner(privateKey))
   return [
-    '15PciHG22SNLQJXMoSUaWVi7WSqc7hCfva',
-    'BITCOIN_ECDSA',
-    address,
-    signature.toCompact().toString('base64')
+    AIP_PREFIX,
+    aip.data.algorithm,
+    aip.data.address,
+    aip.data.signature,
+    ...(aip.data.fieldIndexes ?? []).map(String)
   ]
 }
 ```
 
 ### 4. SIGMA Protocol - Identity Signing
 
-SIGMA is similar to AIP but designed for 1Sat Ordinals with replay protection.
+SIGMA signs a hash derived from a referenced input outpoint and the target output's
+script data. This binds authorship to transaction context. It is distinct from AIP,
+which signs the preceding OP_RETURN fields.
 
 **Structure:**
 ```
-1SigmaAip9CrRwLuWvZSpUDqji1YWJSnr  (prefix)
-BITCOIN_ECDSA                      (algorithm)
-<address>                          (identity address)
-<signature>                        (signature)
+SIGMA                (protocol identifier)
+BSM                  (algorithm; BRC77 is also supported by the template)
+<address>             (signing address)
+<compact-signature>   (signature)
+<vin>                 (referenced input index)
 ```
 
-**Key Difference from AIP:**
-- Uses a separate identity key derivation
-- Provides replay protection across blockchains
-- Commonly used with ordinals and BSocial
+`BSM` is an algorithm field inside this SIGMA record. SIGMA is not another name
+for Bitcoin Signed Message.
 
 ## Composing Multiple Protocols
 
 ### Example: Signed Social Post
 
-Let's create a complete social post with content, metadata, and signature:
+Use the maintained action to create the B:// + MAP + AIP record and fund it through
+a BRC-100-compatible wallet:
 
-```typescript
-import { Script, PrivateKey, Hash } from '@bsv/sdk'
-
-interface SocialPost {
-  content: string
-  title: string
-  tags: string[]
-  privateKey: PrivateKey
-}
-
-const createSignedPost = ({ content, title, tags, privateKey }: SocialPost) => {
-  const script = new Script()
-  script.writeOpCode(Script.OpCode.OP_FALSE)
-  script.writeOpCode(Script.OpCode.OP_RETURN)
-
-  // 1. B:// Protocol - Content
-  const bChunks = [
-    '19HxigV4QyBv3tHpQVdoAut',
-    content,
-    'text/plain',
-    'utf8'
-  ]
-
-  bChunks.forEach(chunk => {
-    script.writeBuffer(Buffer.from(chunk, 'utf8'))
-  })
-
-  // 2. Pipe separator
-  script.writeBuffer(Buffer.from('|', 'utf8'))
-
-  // 3. MAP Protocol - Metadata
-  const mapChunks = [
-    '1PuQa7K62MiKCtssSLKy1kh56WWU7MtUR5',
-    'SET',
-    'app', '1sat-social',
-    'type', 'post',
-    'title', title,
-    'tags', tags.join(','),
-    'timestamp', Date.now().toString()
-  ]
-
-  mapChunks.forEach(chunk => {
-    script.writeBuffer(Buffer.from(chunk, 'utf8'))
-  })
-
-  // 4. Pipe separator
-  script.writeBuffer(Buffer.from('|', 'utf8'))
-
-  // 5. AIP Protocol - Signature
-  // Collect all data chunks for signing
-  const dataToSign = Buffer.concat([
-    ...bChunks.map(c => Buffer.from(c, 'utf8')),
-    Buffer.from('|', 'utf8'),
-    ...mapChunks.map(c => Buffer.from(c, 'utf8')),
-    Buffer.from('|', 'utf8')
-  ])
-
-  const hash = Hash.sha256(dataToSign)
-  const signature = privateKey.sign(hash)
-  const address = privateKey.toAddress().toString()
-
-  const aipChunks = [
-    '15PciHG22SNLQJXMoSUaWVi7WSqc7hCfva',
-    'BITCOIN_ECDSA',
-    address,
-    signature.toCompact().toString('base64')
-  ]
-
-  aipChunks.forEach(chunk => {
-    script.writeBuffer(Buffer.from(chunk, 'utf8'))
-  })
-
-  return script
-}
-
-// Usage
-const postScript = createSignedPost({
-  content: 'Learning BMAP protocols at 1Sat University!',
-  title: 'My First BMAP Post',
-  tags: ['bmap', 'education', 'bsv'],
-  privateKey: PrivateKey.fromWif('your-wif')
-})
+```bash
+1sat social post \
+  --content "Learning BMAP protocols at 1Sat University!" \
+  --app 1sat-university \
+  --tags bmap,education,bsv
 ```
 
 ## Protocol-Specific Patterns
@@ -385,6 +302,8 @@ const nftMetadata = {
 ### Complete Parser Example
 
 ```typescript
+import { OP, Transaction } from '@bsv/sdk'
+
 interface BmapData {
   B?: {
     content: Buffer
@@ -405,18 +324,20 @@ const parseBMAP = (tx: Transaction): BmapData[] => {
   const results: BmapData[] = []
 
   for (const output of tx.outputs) {
-    const script = output.script
+    const script = output.lockingScript
     if (!script) continue
 
     const chunks = script.chunks
 
     // Check for OP_FALSE OP_RETURN
     if (chunks.length < 2) continue
-    if (chunks[0].opCodeNum !== Script.OpCode.OP_FALSE) continue
-    if (chunks[1].opCodeNum !== Script.OpCode.OP_RETURN) continue
+    if (chunks[0].op !== OP.OP_FALSE) continue
+    if (chunks[1].op !== OP.OP_RETURN) continue
 
     // Get data chunks (skip OP_FALSE and OP_RETURN)
-    const dataChunks = chunks.slice(2).map(c => c.buf)
+    const dataChunks = chunks.slice(2).map(c =>
+      c.data ? Buffer.from(c.data) : undefined
+    )
 
     // Split by pipe character
     const protocols: Buffer[][] = []
@@ -525,7 +446,7 @@ Always use consistent ordering:
 ```
 1. B:// (Content)
 2. MAP (Metadata)
-3. AIP/SIGMA (Signature - must be last!)
+3. AIP (author signature) or SIGMA (transaction-bound authorship), depending on the application
 ```
 
 ### 2. Key Naming Conventions
@@ -590,39 +511,15 @@ const compressedB = {
 Create a function that generates a fully-formed BMAP transaction:
 
 ```typescript
-interface BmapTransaction {
-  content: string
-  contentType: string
-  metadata: Record<string, string>
-  privateKey: PrivateKey
-}
+import { createSocialPost, type OneSatContext } from '@1sat/actions'
 
-const buildBmapTx = async (params: BmapTransaction) => {
-  const { content, contentType, metadata, privateKey } = params
-
-  // 1. Create the script
-  const script = new Script()
-  script.writeOpCode(Script.OpCode.OP_FALSE)
-  script.writeOpCode(Script.OpCode.OP_RETURN)
-
-  // 2. Add B:// protocol
-  // ... (implement based on examples above)
-
-  // 3. Add MAP protocol
-  // ... (implement based on examples above)
-
-  // 4. Add AIP signature
-  // ... (implement based on examples above)
-
-  // 5. Build transaction
-  const tx = new Transaction()
-    .from(utxos)
-    .addOutput({ satoshis: 0, script })
-    .change(privateKey.toAddress().toString())
-    .sign(privateKey)
-
-  return tx
-}
+const buildBmapTx = async (ctx: OneSatContext) =>
+  createSocialPost.execute(ctx, {
+    app: '1sat-university',
+    content: 'My signed BMAP post',
+    contentType: 'text/plain',
+    tags: ['bmap', 'exercise']
+  })
 ```
 
 ### Challenge Tasks

@@ -5,7 +5,7 @@
 ## Learning Objectives
 
 - Understand how BAP creates decentralized identity on Bitcoin
-- Master Type42 key derivation for BAP identity keys
+- Understand the wallet-managed `identity-{N}` derivation used by BAP actions
 - Create, publish, and manage BAP profiles
 - Sign and verify attestations on-chain
 - Understand identity rotation and key migration
@@ -26,12 +26,11 @@
 [→ Start Lesson](./lesson-01-identity-key-derivation.md)
 
 **Topics Covered:**
-- Type42 vs BIP32 key derivation
-- BAP's two-level hierarchy (member key, signing key)
-- Deriving identity keys from master keys
-- Invoice-based derivation patterns
-- Multiple identity support
-- Encryption key derivation
+- `protocolID: [1, "sigma"]` and `keyID: "identity-{N}"`
+- Root and rotating signing-key responsibilities
+- Deterministic BAP ID computation
+- Why application code should ask the wallet for keys instead of exporting WIFs
+- Where Type42/BRC-42 fits, and why old BIP32 paths are legacy-library concerns
 
 ### Lesson 6.2: Creating BAP Profiles
 [→ Start Lesson](./lesson-02-creating-bap-profiles.md)
@@ -40,7 +39,7 @@
 - BAP protocol structure and transaction format
 - Creating identity transactions (ID)
 - Setting profile attributes (name, description, image)
-- Using the bap CLI tool
+- Using `1sat identity create` and `@1sat/actions`
 - Publishing identities to the blockchain
 - Profile discovery and indexing
 
@@ -60,9 +59,9 @@
 
 **Topics Covered:**
 - Why identity rotation is necessary
-- Creating rotation transactions
-- Migrating from BIP32 to Type42
-- Linking old and new identities
+- Rotating with `rotateIdentity`
+- Following the `identity-{N}` sequence chain
+- Keeping the stable BAP ID while changing signing authority
 - Maintaining attestation continuity
 - Security considerations
 
@@ -82,8 +81,8 @@
 ### Workshop 6A: BAP Identity CLI
 [→ Start Workshop](./workshop-identity-cli.md)
 
-Build a command-line tool that:
-- Creates BAP identities using Type42 derivation
+Use the supported CLI to:
+- Publish a BAP identity with `1sat identity create`
 - Sets profile attributes (name, avatar, bio)
 - Lists all identities from a master key
 - Exports identity data
@@ -139,7 +138,7 @@ Build a complete identity platform featuring:
 - Identity search and discovery
 
 **Estimated Time:** 8-10 hours
-**Technologies:** Next.js, @bsv/sdk, bap CLI, Sigma Identity API
+**Technologies:** Next.js, `@1sat/actions`, `@1sat/cli`, a BRC-100 wallet, Sigma Identity API
 
 ## Additional Resources
 
@@ -150,9 +149,10 @@ Build a complete identity platform featuring:
 - [Sigma Identity](https://sigmaidentity.com/) - Production BAP implementation
 
 ### Development Libraries
-- [bap CLI](https://github.com/BitcoinSchema/bap) - Command-line tool
+- [@1sat/cli](https://www.npmjs.com/package/@1sat/cli) - Supported `1sat identity` commands
+- [@1sat/actions](https://www.npmjs.com/package/@1sat/actions) - Primary BAP identity actions
 - [@bsv/sdk](https://www.npmjs.com/package/@bsv/sdk) - Core SDK with Type42 support
-- [bsv-bap](https://www.npmjs.com/package/bsv-bap) - BAP library (npm)
+- [bsv-bap](https://www.npmjs.com/package/bsv-bap) - Optional legacy standalone library
 - [bitcoin-backup](https://www.npmjs.com/package/bitcoin-backup) - Backup format with BAP support
 
 ### APIs and Indexers
@@ -202,15 +202,15 @@ Build a complete identity platform featuring:
 ## Key Concepts to Master
 
 ### Technical Concepts
-- **Type42 Derivation**: Non-hardened key derivation using invoices
-- **Two-Level Hierarchy**: Member key and identity signing key
+- **Wallet Derivation**: `[1, "sigma"]` with `identity-0`, `identity-1`, and later sequence keys
+- **Root and Signing Roles**: `identity-0` anchors the BAP ID; the current sequence key signs normal records
 - **Attestations**: On-chain signatures linking identities
 - **Identity Rotation**: Secure key migration process
 - **Social Graph**: Decentralized connections between identities
 
 ### Practical Skills
-- Deriving identity keys from master keys
-- Creating BAP transactions with bap CLI
+- Resolving BAP identity through a BRC-100 wallet
+- Publishing with `1sat identity create` or `publishIdentity`
 - Signing and verifying attestations
 - Querying identity data from indexers
 - Building identity-aware applications

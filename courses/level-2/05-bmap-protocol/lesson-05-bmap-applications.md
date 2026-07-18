@@ -49,7 +49,9 @@ You've learned the theory and mechanics of BMAP. Now it's time to build real app
                      └───────────┘
 ```
 
-**Implementation:**
+**Architecture pseudocode (non-runnable):** The omitted helpers must supply source
+transactions and input unlocking templates before calling the SDK's `fee()` and
+`sign()` methods.
 
 ```typescript
 // types.ts
@@ -370,15 +372,15 @@ class ContentMarketplace {
     // 2. Create purchase transaction
     // - Pay seller the listing price
     // - Record purchase in BMAP
-    const tx = new Transaction()
-      .from(await this.getUtxos())
-      .to(listing.creator, listing.price)
-      .addOutput({
-        satoshis: 0,
-        script: await this.buildPurchaseScript(listingTxid)
-      })
-      .change(this.paymentAddress)
-      .sign(this.paymentKey)
+    const tx = await this.createFundedTransaction()
+    tx.addP2PKHOutput(listing.creator, listing.price)
+    tx.addOutput({
+      satoshis: 0,
+      lockingScript: await this.buildPurchaseScript(listingTxid)
+    })
+    tx.addP2PKHOutput(this.paymentAddress) // change
+    await tx.fee()
+    await tx.sign()
 
     const txid = await this.broadcastTransaction(tx)
 
@@ -630,15 +632,15 @@ class DataMarketplace {
     // 1. Pay for dataset
     const dataset = await this.getDataset(datasetTxid)
 
-    const tx = new Transaction()
-      .from(await this.getUtxos())
-      .to(dataset.creator, dataset.price)
-      .addOutput({
-        satoshis: 0,
-        script: await this.buildPurchaseProof(datasetTxid)
-      })
-      .change(this.paymentAddress)
-      .sign(this.paymentKey)
+    const tx = await this.createFundedTransaction()
+    tx.addP2PKHOutput(dataset.creator, dataset.price)
+    tx.addOutput({
+      satoshis: 0,
+      lockingScript: await this.buildPurchaseProof(datasetTxid)
+    })
+    tx.addP2PKHOutput(this.paymentAddress) // change
+    await tx.fee()
+    await tx.sign()
 
     await this.broadcastTransaction(tx)
 
@@ -700,7 +702,7 @@ class CostOptimizer {
   // Batch small transactions
   async batchPosts(posts: Array<{ content: string; metadata: any }>): Promise<string> {
     // Create single transaction with multiple OP_RETURN outputs
-    const tx = new Transaction().from(await this.getUtxos())
+    const tx = await this.createFundedTransaction()
 
     for (const post of posts) {
       const script = await this.buildBMAPScript({
@@ -709,10 +711,12 @@ class CostOptimizer {
         sign: true
       })
 
-      tx.addOutput({ satoshis: 0, script })
+      tx.addOutput({ satoshis: 0, lockingScript: script })
     }
 
-    tx.change(this.paymentAddress).sign(this.paymentKey)
+    tx.addP2PKHOutput(this.paymentAddress) // change
+    await tx.fee()
+    await tx.sign()
 
     return await this.broadcastTransaction(tx)
   }
@@ -981,7 +985,7 @@ You're ready to build production applications that leverage Bitcoin's permanent 
 
 Continue to **Module 6: Bitcoin Attestation Protocol (BAP)** to learn about identity, attestations, and social graphs on Bitcoin.
 
-[→ Continue to Module 6: BAP](../06-bap-protocol/README.md)
+[→ Continue to Module 6: BAP Identity](../06-bap-identity/README.md)
 
 ---
 

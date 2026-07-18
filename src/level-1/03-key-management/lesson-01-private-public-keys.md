@@ -169,7 +169,7 @@ const privateKey = PrivateKey.fromRandom()
 // Derive the public key
 const publicKey = privateKey.toPublicKey()
 
-console.log('Public Key (hex):', publicKey.toHex())
+console.log('Public Key (hex):', publicKey.toDER('hex'))
 // Example: 02a45894d4cc9424f779e4403f751cdce383d52a18b2f48fdf6467c097e5cdfc05
 
 console.log('Public Key (DER):', publicKey.toDER())
@@ -224,12 +224,12 @@ const privateKey = PrivateKey.fromRandom()
 const publicKey = privateKey.toPublicKey()
 
 // Get different representations
-console.log('Compressed (hex):', publicKey.toHex())
+console.log('Compressed (hex):', publicKey.toDER('hex'))
 console.log('DER format:', publicKey.toDER())
 console.log('String representation:', publicKey.toString())
 
 // Load from hex
-const loadedPubKey = PublicKey.fromHex(
+const loadedPubKey = PublicKey.fromString(
   '02a45894d4cc9424f779e4403f751cdce383d52a18b2f48fdf6467c097e5cdfc05'
 )
 
@@ -251,7 +251,7 @@ const publicKey1 = privateKey.toPublicKey()
 const publicKey2 = privateKey.toPublicKey()
 
 // Same private key always produces the same public key
-console.log(publicKey1.toHex() === publicKey2.toHex()) // true
+console.log(publicKey1.toDER('hex') === publicKey2.toDER('hex')) // true
 
 // But you cannot reverse it:
 // There's no publicKey.toPrivateKey() - it's impossible!
@@ -305,7 +305,7 @@ class KeyManager {
    * Get the public key in compressed hex format
    */
   getPublicKey(): string {
-    return this.publicKey.toHex()
+    return this.publicKey.toDER('hex')
   }
 
   /**
@@ -313,7 +313,7 @@ class KeyManager {
    */
   displayInfo(): void {
     console.log('=== Key Information ===')
-    console.log('Public Key:', this.publicKey.toHex())
+    console.log('Public Key:', this.publicKey.toDER('hex'))
     console.log('Compressed:', true)
     console.log('Valid:', this.publicKey.verify())
     // Never log private key in production!
@@ -376,7 +376,7 @@ function generateKeyPairs(count: number): KeyPair[] {
     pairs.push({
       privateKeyWif: privateKey.toWif(),
       privateKeyHex: privateKey.toHex(),
-      publicKeyHex: publicKey.toHex(),
+      publicKeyHex: publicKey.toDER('hex'),
       isValid: publicKey.verify()
     })
   }

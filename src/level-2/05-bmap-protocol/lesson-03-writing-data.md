@@ -18,7 +18,7 @@ Now that you understand OP_RETURN and BMAP structure, it's time to write data to
 ### Install Dependencies
 
 ```bash
-bun add @bsv/sdk
+bun add @bsv/sdk @1sat/templates @1sat/actions
 ```
 
 ### Basic Transaction Setup
@@ -29,8 +29,9 @@ import {
   PrivateKey,
   P2PKH,
   Script,
-  Hash,
-  Signature
+  OP,
+  LockingScript,
+  SatoshisPerKilobyte
 } from '@bsv/sdk'
 
 // Load your keys
@@ -92,25 +93,18 @@ const writeTextToBlockchain = async (text: string) => {
 
   // 2. Build script
   const script = new Script()
-  script.writeOpCode(Script.OpCode.OP_FALSE)
-  script.writeOpCode(Script.OpCode.OP_RETURN)
+  script.writeOpCode(OP.OP_FALSE)
+  script.writeOpCode(OP.OP_RETURN)
 
   for (const chunk of bData) {
-    script.writeBuffer(Buffer.from(chunk, 'utf8'))
+    script.writeBin(Buffer.from(chunk, 'utf8'))
   }
 
   // 3. Get UTXOs (you need a function to fetch these)
   const utxos = await fetchPaymentUtxos(paymentAddress)
 
   // 4. Build and sign transaction
-  const tx = new Transaction()
-    .from(utxos)
-    .addOutput({
-      satoshis: 0,
-      script: script
-    })
-    .change(paymentAddress)
-    .sign(paymentKey)
+  const tx = await buildAndSignDataTransaction(utxos, script, paymentKey)
 
   // 5. Broadcast
   const txid = await broadcastTransaction(tx)
@@ -166,8 +160,8 @@ const writeNoteWithMetadata = async (
   metadata: MapData
 ) => {
   const script = new Script()
-  script.writeOpCode(Script.OpCode.OP_FALSE)
-  script.writeOpCode(Script.OpCode.OP_RETURN)
+  script.writeOpCode(OP.OP_FALSE)
+  script.writeOpCode(OP.OP_RETURN)
 
   // 1. Add B:// protocol
   const bChunks = createBProtocol({
@@ -177,27 +171,23 @@ const writeNoteWithMetadata = async (
   })
 
   for (const chunk of bChunks) {
-    script.writeBuffer(Buffer.from(chunk, 'utf8'))
+    script.writeBin(Buffer.from(chunk, 'utf8'))
   }
 
   // 2. Add pipe separator
-  script.writeBuffer(Buffer.from('|', 'utf8'))
+  script.writeBin(Buffer.from('|', 'utf8'))
 
   // 3. Add MAP protocol
   const mapChunks = createMapProtocol(metadata)
 
   for (const chunk of mapChunks) {
-    script.writeBuffer(Buffer.from(chunk, 'utf8'))
+    script.writeBin(Buffer.from(chunk, 'utf8'))
   }
 
   // 4. Build transaction
   const utxos = await fetchPaymentUtxos(paymentAddress)
 
-  const tx = new Transaction()
-    .from(utxos)
-    .addOutput({ satoshis: 0, script })
-    .change(paymentAddress)
-    .sign(paymentKey)
+  const tx = await buildAndSignDataTransaction(utxos, script, paymentKey)
 
   const txid = await broadcastTransaction(tx)
   return txid
@@ -221,112 +211,42 @@ await writeNoteWithMetadata(
 ### Implementing AIP Protocol
 
 ```typescript
-const createAIPSignature = (
-  dataChunks: Buffer[],
+import { AIP, AIP_PREFIX, PrivateKeySigner } from '@1sat/templates'
+
+const createAIPSignature = async (
+  dataChunks: readonly Uint8Array[],
   privateKey: PrivateKey
-): string[] => {
-  // 1. Concatenate all data chunks
-  const combined = Buffer.concat(dataChunks)
-
-  // 2. Hash the combined data
-  const hash = Hash.sha256(combined)
-
-  // 3. Sign the hash
-  const signature = privateKey.sign(hash)
-
-  // 4. Get signing address
-  const address = privateKey.toAddress().toString()
-
-  // 5. Return AIP chunks
-  return [
-    '15PciHG22SNLQJXMoSUaWVi7WSqc7hCfva', // AIP prefix
-    'BITCOIN_ECDSA',                       // Algorithm
-    address,                                // Signing address
-    signature.toCompact().toString('base64') // Signature
-  ]
+): Promise<AIP> => {
+  const message = dataChunks.flatMap(chunk => Array.from(chunk))
+  return AIP.sign(message, new PrivateKeySigner(privateKey))
 }
+
+const aip = await createAIPSignature(dataChunks, identityKey)
+const wireFields = [
+  AIP_PREFIX,
+  aip.data.algorithm,
+  aip.data.address,
+  aip.data.signature,
+  ...(aip.data.fieldIndexes ?? []).map(String)
+]
 ```
 
 ### Complete Signed Transaction
 
 ```typescript
-const writeSignedContent = async (
-  content: string,
-  metadata: MapData,
-  signingKey: PrivateKey
-) => {
-  // 1. Prepare data chunks for signing
-  const dataChunks: Buffer[] = []
+import { createSocialPost, type OneSatContext } from '@1sat/actions'
 
-  // B:// chunks
-  const bChunks = createBProtocol({
-    content,
-    mediaType: 'text/plain',
-    encoding: 'utf8'
-  })
+declare const ctx: OneSatContext
 
-  bChunks.forEach(chunk => {
-    dataChunks.push(Buffer.from(chunk, 'utf8'))
-  })
+const result = await createSocialPost.execute(ctx, {
+  app: '1sat-university',
+  content: 'This content is cryptographically signed!',
+  contentType: 'text/plain',
+  tags: ['bmap', 'signed']
+})
 
-  // Pipe separator
-  dataChunks.push(Buffer.from('|', 'utf8'))
-
-  // MAP chunks
-  const mapChunks = createMapProtocol(metadata)
-
-  mapChunks.forEach(chunk => {
-    dataChunks.push(Buffer.from(chunk, 'utf8'))
-  })
-
-  // Pipe separator
-  dataChunks.push(Buffer.from('|', 'utf8'))
-
-  // 2. Create AIP signature
-  const aipChunks = createAIPSignature(dataChunks, signingKey)
-
-  // 3. Build complete script
-  const script = new Script()
-  script.writeOpCode(Script.OpCode.OP_FALSE)
-  script.writeOpCode(Script.OpCode.OP_RETURN)
-
-  // Add all chunks
-  const allChunks = [
-    ...bChunks,
-    '|',
-    ...mapChunks,
-    '|',
-    ...aipChunks
-  ]
-
-  for (const chunk of allChunks) {
-    script.writeBuffer(Buffer.from(chunk, 'utf8'))
-  }
-
-  // 4. Build and sign transaction
-  const utxos = await fetchPaymentUtxos(paymentAddress)
-
-  const tx = new Transaction()
-    .from(utxos)
-    .addOutput({ satoshis: 0, script })
-    .change(paymentAddress)
-    .sign(paymentKey)
-
-  const txid = await broadcastTransaction(tx)
-  return txid
-}
-
-// Usage
-await writeSignedContent(
-  'This content is cryptographically signed!',
-  {
-    app: '1sat-university',
-    type: 'post',
-    title: 'Signed BMAP Content',
-    timestamp: Date.now().toString()
-  },
-  identityKey // Use separate identity key for signing
-)
+if (result.error) throw new Error(result.error)
+console.log(result.txid)
 ```
 
 ## Handling Binary Data
@@ -364,27 +284,23 @@ const uploadFile = async (filePath: string) => {
 
   // 5. Build script
   const script = new Script()
-  script.writeOpCode(Script.OpCode.OP_FALSE)
-  script.writeOpCode(Script.OpCode.OP_RETURN)
+  script.writeOpCode(OP.OP_FALSE)
+  script.writeOpCode(OP.OP_RETURN)
 
   for (const chunk of bChunks) {
-    script.writeBuffer(Buffer.from(chunk, 'utf8'))
+    script.writeBin(Buffer.from(chunk, 'utf8'))
   }
 
-  script.writeBuffer(Buffer.from('|', 'utf8'))
+  script.writeBin(Buffer.from('|', 'utf8'))
 
   for (const chunk of mapChunks) {
-    script.writeBuffer(Buffer.from(chunk, 'utf8'))
+    script.writeBin(Buffer.from(chunk, 'utf8'))
   }
 
   // 6. Build transaction
   const utxos = await fetchPaymentUtxos(paymentAddress)
 
-  const tx = new Transaction()
-    .from(utxos)
-    .addOutput({ satoshis: 0, script })
-    .change(paymentAddress)
-    .sign(paymentKey)
+  const tx = await buildAndSignDataTransaction(utxos, script, paymentKey)
 
   const txid = await broadcastTransaction(tx)
 
@@ -427,24 +343,20 @@ const uploadCompressed = async (text: string) => {
 
   // 3. Build transaction (same as before)
   const script = new Script()
-  script.writeOpCode(Script.OpCode.OP_FALSE)
-  script.writeOpCode(Script.OpCode.OP_RETURN)
+  script.writeOpCode(OP.OP_FALSE)
+  script.writeOpCode(OP.OP_RETURN)
 
   for (const chunk of bChunks) {
     const buffer = chunk === bChunks[0] || chunk === bChunks[2] || chunk === bChunks[3]
       ? Buffer.from(chunk, 'utf8')
       : compressed // Use compressed buffer for content
 
-    script.writeBuffer(buffer)
+    script.writeBin(buffer)
   }
 
   const utxos = await fetchPaymentUtxos(paymentAddress)
 
-  const tx = new Transaction()
-    .from(utxos)
-    .addOutput({ satoshis: 0, script })
-    .change(paymentAddress)
-    .sign(paymentKey)
+  const tx = await buildAndSignDataTransaction(utxos, script, paymentKey)
 
   return await broadcastTransaction(tx)
 }
@@ -455,111 +367,88 @@ const uploadCompressed = async (text: string) => {
 ### Creating Social Posts
 
 ```typescript
-interface SocialPost {
-  content: string
-  title?: string
-  tags?: string[]
-  replyTo?: string // TXID of parent post
-}
-
-const createBSocialPost = async (post: SocialPost) => {
-  const metadata: MapData = {
-    app: 'bsocial',
-    type: 'post',
-    timestamp: Date.now().toString()
-  }
-
-  if (post.title) metadata.title = post.title
-  if (post.tags) metadata.tags = post.tags.join(',')
-  if (post.replyTo) {
-    metadata.context = 'tx'
-    metadata.tx = post.replyTo
-  }
-
-  return await writeSignedContent(post.content, metadata, identityKey)
-}
-
-// Create a post
-await createBSocialPost({
+const post = await createSocialPost.execute(ctx, {
+  app: '1sat-university',
   content: 'Building on Bitcoin SV is amazing!',
-  title: 'My BSV Journey',
+  contentType: 'text/plain',
   tags: ['bsv', 'development', 'blockchain']
 })
 
-// Reply to a post
-await createBSocialPost({
-  content: 'Great post! Totally agree.',
-  replyTo: 'abc123...' // TXID of original post
-})
+if (post.error) throw new Error(post.error)
 ```
 
 ### Like Action
 
 ```typescript
-const likeBSocialPost = async (postTxid: string) => {
-  const metadata: MapData = {
-    app: 'bsocial',
-    type: 'like',
-    context: 'tx',
-    tx: postTxid,
-    timestamp: Date.now().toString()
-  }
+import {
+  BSocial,
+  BSocialActionType,
+  PrivateKeySigner
+} from '@1sat/templates'
 
-  // Like doesn't need content, just metadata
-  const script = new Script()
-  script.writeOpCode(Script.OpCode.OP_FALSE)
-  script.writeOpCode(Script.OpCode.OP_RETURN)
-
-  const mapChunks = createMapProtocol(metadata)
-
-  for (const chunk of mapChunks) {
-    script.writeBuffer(Buffer.from(chunk, 'utf8'))
-  }
-
-  // Add signature
-  const dataChunks = mapChunks.map(c => Buffer.from(c, 'utf8'))
-  dataChunks.push(Buffer.from('|', 'utf8'))
-
-  const aipChunks = createAIPSignature(dataChunks, identityKey)
-
-  script.writeBuffer(Buffer.from('|', 'utf8'))
-
-  for (const chunk of aipChunks) {
-    script.writeBuffer(Buffer.from(chunk, 'utf8'))
-  }
-
-  const utxos = await fetchPaymentUtxos(paymentAddress)
-
-  const tx = new Transaction()
-    .from(utxos)
-    .addOutput({ satoshis: 0, script })
-    .change(paymentAddress)
-    .sign(paymentKey)
-
-  return await broadcastTransaction(tx)
-}
+const likeScript = await BSocial.createLike({
+  app: 'bsocial',
+  type: BSocialActionType.LIKE,
+  txid: postTxid
+}, new PrivateKeySigner(identityKey))
 ```
+
+`likeScript` still needs wallet funding and broadcast. The current action package
+publishes posts directly; it does not yet expose a like action.
 
 ## Helper Utilities
 
 ### UTXO Fetcher
 
 ```typescript
-import type { UTXO } from '@bsv/sdk'
+interface SpendableUtxo {
+  sourceTransaction: Transaction
+  sourceOutputIndex: number
+  satoshis: number
+}
 
-const fetchPaymentUtxos = async (address: string): Promise<UTXO[]> => {
+const fetchPaymentUtxos = async (address: string): Promise<SpendableUtxo[]> => {
   const response = await fetch(
     `https://api.whatsonchain.com/v1/bsv/main/address/${address}/unspent`
   )
 
   const utxos = await response.json()
 
-  return utxos.map((utxo: any) => ({
-    txid: utxo.tx_hash,
-    vout: utxo.tx_pos,
-    satoshis: utxo.value,
-    script: new P2PKH().lock(address).toHex()
+  return Promise.all(utxos.map(async (utxo: any) => {
+    const hexResponse = await fetch(
+      `https://api.whatsonchain.com/v1/bsv/main/tx/${utxo.tx_hash}/hex`
+    )
+    if (!hexResponse.ok) throw new Error('Failed to fetch source transaction')
+
+    return {
+      sourceTransaction: Transaction.fromHex(await hexResponse.text()),
+      sourceOutputIndex: utxo.tx_pos,
+      satoshis: utxo.value
+    }
   }))
+}
+
+const buildAndSignDataTransaction = async (
+  utxos: SpendableUtxo[],
+  lockingScript: LockingScript,
+  privateKey: PrivateKey
+): Promise<Transaction> => {
+  const tx = new Transaction()
+  const p2pkh = new P2PKH()
+
+  for (const utxo of utxos) {
+    tx.addInput({
+      sourceTransaction: utxo.sourceTransaction,
+      sourceOutputIndex: utxo.sourceOutputIndex,
+      unlockingScriptTemplate: p2pkh.unlock(privateKey)
+    })
+  }
+
+  tx.addOutput({ satoshis: 0, lockingScript })
+  tx.addP2PKHOutput(privateKey.toAddress()) // change
+  await tx.fee(new SatoshisPerKilobyte(100))
+  await tx.sign()
+  return tx
 }
 ```
 
@@ -591,110 +480,19 @@ const broadcastTransaction = async (tx: Transaction): Promise<string> => {
 ### BMAP Transaction Builder (Complete)
 
 ```typescript
-interface BmapOptions {
-  content?: {
-    data: string | Buffer
-    mediaType: string
-    encoding?: 'utf8' | 'base64' | 'gzip'
-    filename?: string
-  }
-  metadata: MapData
-  sign?: boolean
-  signingKey?: PrivateKey
-}
+import {
+  BSocial,
+  BSocialActionType,
+  PrivateKeySigner
+} from '@1sat/templates'
 
-class BmapBuilder {
-  private script: Script
-
-  constructor() {
-    this.script = new Script()
-    this.script.writeOpCode(Script.OpCode.OP_FALSE)
-    this.script.writeOpCode(Script.OpCode.OP_RETURN)
-  }
-
-  addBProtocol(options: BmapOptions['content']) {
-    if (!options) return this
-
-    const chunks = createBProtocol(options)
-    chunks.forEach(chunk => {
-      this.script.writeBuffer(Buffer.from(chunk, 'utf8'))
-    })
-
-    return this
-  }
-
-  addSeparator() {
-    this.script.writeBuffer(Buffer.from('|', 'utf8'))
-    return this
-  }
-
-  addMapProtocol(metadata: MapData) {
-    const chunks = createMapProtocol(metadata)
-    chunks.forEach(chunk => {
-      this.script.writeBuffer(Buffer.from(chunk, 'utf8'))
-    })
-
-    return this
-  }
-
-  addAIPSignature(dataChunks: Buffer[], privateKey: PrivateKey) {
-    const chunks = createAIPSignature(dataChunks, privateKey)
-    chunks.forEach(chunk => {
-      this.script.writeBuffer(Buffer.from(chunk, 'utf8'))
-    })
-
-    return this
-  }
-
-  build() {
-    return this.script
-  }
-
-  static async createTransaction(options: BmapOptions) {
-    const builder = new BmapBuilder()
-    const dataChunks: Buffer[] = []
-
-    // Add B:// if provided
-    if (options.content) {
-      builder.addBProtocol(options.content)
-      const bChunks = createBProtocol(options.content)
-      bChunks.forEach(c => dataChunks.push(Buffer.from(c, 'utf8')))
-      builder.addSeparator()
-      dataChunks.push(Buffer.from('|', 'utf8'))
-    }
-
-    // Add MAP
-    builder.addMapProtocol(options.metadata)
-    const mapChunks = createMapProtocol(options.metadata)
-    mapChunks.forEach(c => dataChunks.push(Buffer.from(c, 'utf8')))
-
-    // Add AIP if requested
-    if (options.sign && options.signingKey) {
-      builder.addSeparator()
-      dataChunks.push(Buffer.from('|', 'utf8'))
-      builder.addAIPSignature(dataChunks, options.signingKey)
-    }
-
-    return builder.build()
-  }
-}
-
-// Usage
-const script = await BmapBuilder.createTransaction({
-  content: {
-    data: 'Hello, BMAP!',
-    mediaType: 'text/plain',
-    encoding: 'utf8'
-  },
-  metadata: {
-    app: '1sat-university',
-    type: 'note',
-    title: 'Test Note',
-    timestamp: Date.now().toString()
-  },
-  sign: true,
-  signingKey: identityKey
-})
+const script = await BSocial.createPost({
+  app: 'bsocial',
+  type: BSocialActionType.POST,
+  content: 'Hello, BMAP!',
+  mediaType: 'text/plain',
+  encoding: 'utf-8'
+}, ['bmap'], new PrivateKeySigner(identityKey))
 ```
 
 ## Error Handling
@@ -707,7 +505,6 @@ const safeBuildTransaction = async (
   metadata: MapData
 ): Promise<string> => {
   try {
-    // Validate inputs
     if (!content || content.length === 0) {
       throw new Error('Content cannot be empty')
     }
@@ -716,46 +513,21 @@ const safeBuildTransaction = async (
       throw new Error('Metadata must include app and type')
     }
 
-    // Fetch UTXOs
-    const utxos = await fetchPaymentUtxos(paymentAddress)
-
-    if (utxos.length === 0) {
-      throw new Error('No UTXOs available. Fund your wallet first.')
-    }
-
-    // Calculate total available
-    const totalSats = utxos.reduce((sum, utxo) => sum + utxo.satoshis, 0)
-    console.log('Available balance:', totalSats, 'satoshis')
-
-    // Build script
-    const script = await BmapBuilder.createTransaction({
-      content: {
-        data: content,
-        mediaType: 'text/plain',
-        encoding: 'utf8'
-      },
-      metadata,
-      sign: true,
-      signingKey: identityKey
+    const result = await createSocialPost.execute(ctx, {
+      app: metadata.app,
+      content,
+      contentType: 'text/plain'
     })
 
-    // Build transaction
-    const tx = new Transaction()
-      .from(utxos)
-      .addOutput({ satoshis: 0, script })
-      .change(paymentAddress)
-      .sign(paymentKey)
-
-    console.log('Transaction size:', tx.toHex().length / 2, 'bytes')
-
-    // Broadcast
-    const txid = await broadcastTransaction(tx)
-
-    console.log('Success! TXID:', txid)
-    return txid
+    if (result.error) throw new Error(result.error)
+    if (!result.txid) throw new Error('No transaction ID returned')
+    return result.txid
 
   } catch (error) {
-    console.error('Transaction failed:', error.message)
+    console.error(
+      'Transaction failed:',
+      error instanceof Error ? error.message : error
+    )
     throw error
   }
 }
@@ -765,43 +537,13 @@ const safeBuildTransaction = async (
 
 ### Build a Note-Taking CLI
 
-Create a command-line tool for on-chain notes:
+Use the maintained CLI as the note-writing command:
 
-```typescript
-import { Command } from 'commander'
-
-const program = new Command()
-
-program
-  .name('bmap-notes')
-  .description('On-chain note-taking with BMAP')
-  .version('1.0.0')
-
-program
-  .command('write')
-  .description('Write a note to the blockchain')
-  .argument('<content>', 'Note content')
-  .option('-t, --title <title>', 'Note title')
-  .option('--tags <tags>', 'Comma-separated tags')
-  .action(async (content, options) => {
-    const txid = await writeSignedContent(content, {
-      app: 'bmap-notes',
-      type: 'note',
-      title: options.title || 'Untitled',
-      tags: options.tags || '',
-      timestamp: Date.now().toString()
-    }, identityKey)
-
-    console.log('Note saved to blockchain!')
-    console.log('TXID:', txid)
-  })
-
-program.parse()
-```
-
-Usage:
 ```bash
-bun run notes.ts write "My first on-chain note" --title "Hello BMAP" --tags "test,bmap"
+1sat social post \
+  --content "My first on-chain note" \
+  --app bmap-notes \
+  --tags test,bmap
 ```
 
 ### Challenge Tasks

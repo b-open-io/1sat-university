@@ -30,12 +30,14 @@ Before starting this module, you should:
 ### Lesson 1: Sigma Protocol Basics
 **Duration:** 2-3 hours
 
-Learn the Sigma Protocol for creating transaction-bound signatures that prove you controlled specific UTXOs. Understand BSM vs BRC-77 signing algorithms and when to use each.
+Learn SIGMA transaction-bound authorship and distinguish it from BSM message
+signing, BRC-77 HTTP authentication, and AIP OP_RETURN author identity.
 
 **Key Topics:**
 - Transaction-bound signatures
 - BSM (Bitcoin Signed Message) algorithm
-- BRC-77 algorithm with key derivation
+- BRC-77 request authentication as a separate signing layer
+- AIP identity suffixes versus SIGMA input-bound authorship
 - Using `sigma-protocol` library
 - Multi-signature outputs
 
@@ -115,8 +117,8 @@ bun add @bsv/sdk
 # Sigma Protocol
 bun add sigma-protocol
 
-# Script templates (optional)
-bun add @bopen-io/templates
+# Current wallet-backed actions
+bun add @1sat/actions
 ```
 
 ## Assessment

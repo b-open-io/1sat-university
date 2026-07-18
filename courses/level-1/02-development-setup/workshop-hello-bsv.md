@@ -133,7 +133,7 @@ export class KeyManager {
     const keyStore: KeyStore = {
       wif: privateKey.toWif(),
       address,
-      publicKey: publicKey.toHex(),
+      publicKey: publicKey.toDER('hex'),
       createdAt: new Date().toISOString()
     };
 
@@ -175,7 +175,7 @@ export class KeyManager {
     console.log('║          Key Information               ║');
     console.log('╚════════════════════════════════════════╝');
     console.log(`Address: ${address}`);
-    console.log(`Public Key: ${publicKey.toHex().slice(0, 20)}...`);
+    console.log(`Public Key: ${publicKey.toDER('hex').slice(0, 20)}...`);
     console.log('═══════════════════════════════════════════\n');
   }
 
@@ -234,11 +234,12 @@ bun test-keys.ts
 Create `src/utxos.ts`:
 
 ```typescript
+import { Transaction } from '@bsv/sdk';
+
 export interface UTXO {
-  txid: string;
-  vout: number;
+  sourceTransaction: Transaction;
+  sourceOutputIndex: number;
   satoshis: number;
-  script: string;
 }
 
 export class UTXOManager {
@@ -263,11 +264,19 @@ export class UTXOManager {
         throw new Error('Invalid API response');
       }
 
-      const utxos: UTXO[] = data.map((item: any) => ({
-        txid: item.tx_hash,
-        vout: item.tx_pos,
-        satoshis: item.value,
-        script: '' // We'll fetch this separately if needed
+      const utxos: UTXO[] = await Promise.all(data.map(async (item: any) => {
+        const txResponse = await fetch(
+          `https://api.whatsonchain.com/v1/bsv/main/tx/${item.tx_hash}/hex`
+        );
+        if (!txResponse.ok) {
+          throw new Error(`Could not load source transaction ${item.tx_hash}`);
+        }
+
+        return {
+          sourceTransaction: Transaction.fromHex(await txResponse.text()),
+          sourceOutputIndex: item.tx_pos,
+          satoshis: item.value
+        };
       }));
 
       console.log(` Found ${utxos.length} UTXOs`);
@@ -294,7 +303,10 @@ export class UTXOManager {
     console.log('═════════════════');
 
     for (const utxo of utxos) {
-      console.log(`  ${utxo.txid.slice(0, 16)}...  ${utxo.satoshis} sats`);
+      console.log(
+        `  ${utxo.sourceTransaction.id('hex').slice(0, 16)}...` +
+        `:${utxo.sourceOutputIndex}  ${utxo.satoshis} sats`
+      );
     }
 
     console.log('─────────────────');
@@ -377,7 +389,15 @@ bun test-utxos.ts
 Create `src/transaction.ts`:
 
 ```typescript
-import { Transaction, PrivateKey, P2PKH, Script, OpCode } from '@bsv/sdk';
+import {
+  OP,
+  P2PKH,
+  PrivateKey,
+  SatoshisPerKilobyte,
+  Script,
+  Transaction,
+  Utils
+} from '@bsv/sdk';
 import type { UTXO } from './utxos';
 
 export class TransactionBuilder {
@@ -393,27 +413,23 @@ export class TransactionBuilder {
     console.log('\n Building transaction...');
 
     const tx = new Transaction();
-    const publicKey = privateKey.toPublicKey();
-
     // Add inputs
-    let totalInput = 0;
     for (const utxo of utxos) {
       tx.addInput({
-        sourceTXID: utxo.txid,
-        sourceOutputIndex: utxo.vout,
-        unlockingScriptTemplate: new P2PKH(),
+        sourceTransaction: utxo.sourceTransaction,
+        sourceOutputIndex: utxo.sourceOutputIndex,
+        unlockingScriptTemplate: new P2PKH().unlock(privateKey),
         sequence: 0xffffffff
       });
 
-      totalInput += utxo.satoshis;
       console.log(`   Added input: ${utxo.satoshis} sats`);
     }
 
     // Create OP_RETURN output with message
     const dataScript = new Script();
-    dataScript.writeOpCode(OpCode.OP_FALSE); // OP_0
-    dataScript.writeOpCode(OpCode.OP_RETURN);
-    dataScript.writeData(Buffer.from(message, 'utf-8'));
+    dataScript.writeOpCode(OP.OP_FALSE); // OP_0
+    dataScript.writeOpCode(OP.OP_RETURN);
+    dataScript.writeBin(Utils.toArray(message, 'utf8'));
 
     tx.addOutput({
       satoshis: 0,
@@ -422,31 +438,18 @@ export class TransactionBuilder {
 
     console.log(`   Added OP_RETURN: "${message}"`);
 
-    // Calculate fee (estimate 250 bytes)
-    const estimatedSize = 250;
-    const feeRate = 50; // satoshis per byte
-    const fee = estimatedSize * feeRate;
-
-    // Add change output
-    const changeAmount = totalInput - fee;
-
-    if (changeAmount < 0) {
-      throw new Error('Insufficient funds for transaction fee');
-    }
-
     const changeLockingScript = new P2PKH().lock(changeAddress);
 
     tx.addOutput({
-      satoshis: changeAmount,
-      lockingScript: changeLockingScript
+      lockingScript: changeLockingScript,
+      change: true
     });
 
-    console.log(`   Added change: ${changeAmount} sats`);
-    console.log(`   Fee: ${fee} sats`);
-
-    // Sign transaction
+    // Calculate change at 50 satoshis per kilobyte, then sign.
+    await tx.fee(new SatoshisPerKilobyte(50));
     console.log('  Signing transaction...');
     await tx.sign();
+    console.log(`   Fee: ${tx.getFee()} sats`);
 
     console.log(' Transaction built and signed!\n');
 
@@ -491,7 +494,7 @@ async function main() {
   UTXOManager.displayUTXOs(utxos);
 
   // Select UTXOs (just need enough for fee)
-  const selectedUTXOs = UTXOManager.selectUTXOs(utxos, 0, 12500);
+  const selectedUTXOs = UTXOManager.selectUTXOs(utxos, 0, 25);
 
   // Create transaction
   const message = 'Hello BSV! This is my first transaction.';
@@ -769,9 +772,9 @@ const messages = [
 
 for (const msg of messages) {
   const dataScript = new Script();
-  dataScript.writeOpCode(OpCode.OP_FALSE);
-  dataScript.writeOpCode(OpCode.OP_RETURN);
-  dataScript.writeData(Buffer.from(msg, 'utf-8'));
+  dataScript.writeOpCode(OP.OP_FALSE);
+  dataScript.writeOpCode(OP.OP_RETURN);
+  dataScript.writeBin(Utils.toArray(msg, 'utf8'));
 
   tx.addOutput({
     satoshis: 0,
@@ -793,9 +796,9 @@ const data = {
 };
 
 const dataScript = new Script();
-dataScript.writeOpCode(OpCode.OP_FALSE);
-dataScript.writeOpCode(OpCode.OP_RETURN);
-dataScript.writeData(Buffer.from(JSON.stringify(data), 'utf-8'));
+dataScript.writeOpCode(OP.OP_FALSE);
+dataScript.writeOpCode(OP.OP_RETURN);
+dataScript.writeBin(Utils.toArray(JSON.stringify(data), 'utf8'));
 ```
 
 ### Challenge 3: File Upload
@@ -807,9 +810,9 @@ import { readFile } from 'fs/promises';
 
 const fileData = await readFile('image.png');
 const dataScript = new Script();
-dataScript.writeOpCode(OpCode.OP_FALSE);
-dataScript.writeOpCode(OpCode.OP_RETURN);
-dataScript.writeData(fileData);
+dataScript.writeOpCode(OP.OP_FALSE);
+dataScript.writeOpCode(OP.OP_RETURN);
+dataScript.writeBin([...fileData]);
 ```
 
 ---
@@ -881,4 +884,3 @@ This is the foundation for all BSV development.
 - Move on to Module 3: Key Management
 - Explore more complex transaction types
 - Build your own BSV application
-

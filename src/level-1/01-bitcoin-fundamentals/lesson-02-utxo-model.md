@@ -188,7 +188,13 @@ This script says: "To spend this UTXO, you must provide a signature from the pri
 ### Creating a Transaction with UTXOs
 
 ```typescript
-import { Transaction, P2PKH, PrivateKey } from '@bsv/sdk'
+import {
+  fromUtxo,
+  P2PKH,
+  PrivateKey,
+  SatoshisPerKilobyte,
+  Transaction
+} from '@bsv/sdk'
 
 // Your private key
 const privateKey = PrivateKey.fromWif('L5EZftvrYaSudiozVRzTqLcHLNDoVn7H5HSfM9BAN6tMJX8oTWz6')
@@ -208,12 +214,7 @@ const tx = new Transaction()
 
 // Add inputs (UTXOs being spent)
 for (const utxo of utxos) {
-  tx.addInput({
-    sourceTXID: utxo.txid,
-    sourceOutputIndex: utxo.vout,
-    unlockingScriptTemplate: new P2PKH().unlock(privateKey),
-    sequence: 0xffffffff
-  })
+  tx.addInput(fromUtxo(utxo, new P2PKH().unlock(privateKey)))
 }
 
 // Add outputs (new UTXOs being created)
@@ -225,10 +226,10 @@ tx.addOutput({
 // Change output (remainder back to you)
 tx.addOutput({
   lockingScript: new P2PKH().lock('1YourChangeAddress...'),
-  satoshis: 49500 // Original 100,000 - 50,000 - 500 (fee)
+  change: true
 })
 
-// Sign the transaction
+await tx.fee(new SatoshisPerKilobyte(50))
 await tx.sign()
 
 console.log('Transaction ready:', tx.toHex())
@@ -339,7 +340,13 @@ function selectOptimal(utxos: Utxo[], targetAmount: number): Utxo[] {
 Let's build a complete transaction from scratch:
 
 ```typescript
-import { Transaction, PrivateKey, P2PKH } from '@bsv/sdk'
+import {
+  fromUtxo,
+  P2PKH,
+  PrivateKey,
+  SatoshisPerKilobyte,
+  Transaction
+} from '@bsv/sdk'
 
 async function sendBSV(
   privateKey: PrivateKey,
@@ -361,20 +368,12 @@ async function sendBSV(
     throw new Error('Insufficient funds')
   }
 
-  // 3. Calculate change
-  const change = totalInput - amountSatoshis - estimatedFee
-
-  // 4. Build transaction
+  // 3. Build transaction
   const tx = new Transaction()
 
   // Add inputs
   for (const utxo of selected) {
-    tx.addInput({
-      sourceTXID: utxo.txid,
-      sourceOutputIndex: utxo.vout,
-      unlockingScriptTemplate: new P2PKH().unlock(privateKey),
-      sequence: 0xffffffff
-    })
+    tx.addInput(fromUtxo(utxo, new P2PKH().unlock(privateKey)))
   }
 
   // Add recipient output
@@ -383,19 +382,16 @@ async function sendBSV(
     satoshis: amountSatoshis
   })
 
-  // Add change output (if significant)
-  if (change > 546) { // 546 is dust threshold
-    const changeAddress = privateKey.toPublicKey().toAddress()
-    tx.addOutput({
-      lockingScript: new P2PKH().lock(changeAddress),
-      satoshis: change
-    })
-  }
+  tx.addOutput({
+    lockingScript: new P2PKH().lock(privateKey.toAddress()),
+    change: true
+  })
 
-  // 5. Sign transaction
+  // 4. Calculate change and sign transaction
+  await tx.fee(new SatoshisPerKilobyte(feePerKb))
   await tx.sign()
 
-  // 6. Return hex for broadcasting
+  // 5. Return hex for broadcasting
   return tx.toHex()
 }
 

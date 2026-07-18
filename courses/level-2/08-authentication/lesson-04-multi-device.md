@@ -622,7 +622,8 @@ Securely sync keys across devices using encryption.
 ### Encrypted Key Backup
 
 ```typescript
-import { PrivateKey, AES } from '@bsv/sdk'
+import { PrivateKey } from '@bsv/sdk'
+// Prefer Web Crypto AES-GCM (below) or @bsv/sdk SymmetricKey — there is no AES export
 
 // Encrypt key for backup
 async function encryptKeyForBackup(

@@ -55,11 +55,19 @@ The key difference from the tools we've built: autonomy. The agent acts without 
 ```typescript
 // src/agent/index.ts
 import { BSVWallet } from '../lib/wallet'
-import { EventSource } from 'eventsource'
+import {
+  JungleBusClient,
+  type JungleBusSubscription,
+  type Transaction as JungleBusTransaction
+} from '@gorillapool/js-junglebus'
 
 interface AgentConfig {
   name: string
   wallet: BSVWallet
+  jungleBus: {
+    subscriptionId: string
+    fromBlock: number
+  }
   goals: string[]
   spendingLimit: {
     perTransaction: number
@@ -86,6 +94,11 @@ export class AutonomousAgent {
   private running: boolean = false
   private eventQueue: AgentEvent[] = []
   private spendingLog: Array<{ amount: number; time: Date }> = []
+  private jungleBusClient = new JungleBusClient('junglebus.gorillapool.io', {
+    protocol: 'protobuf',
+    useSSL: true
+  })
+  private jungleBusSubscription: JungleBusSubscription | null = null
 
   constructor(config: AgentConfig) {
     this.config = config
@@ -96,7 +109,7 @@ export class AutonomousAgent {
     console.log(`Agent "${this.config.name}" starting...`)
 
     // Start event listeners
-    this.startEventListeners()
+    await this.startEventListeners()
 
     // Main loop
     while (this.running) {
@@ -107,23 +120,30 @@ export class AutonomousAgent {
 
   stop(): void {
     this.running = false
+    this.jungleBusSubscription?.UnSubscribe()
+    this.jungleBusSubscription = null
     console.log(`Agent "${this.config.name}" stopping...`)
   }
 
-  private startEventListeners(): void {
-    // Listen for blockchain events
-    const walletAddress = this.config.wallet.address
-    const eventSource = new EventSource(
-      `https://junglebus.gorillapool.io/v1/subscribe/address/${walletAddress}`
-    )
-
-    eventSource.onmessage = (event) => {
+  private async startEventListeners(): Promise<void> {
+    // Configure the wallet-address filter in the JungleBus dashboard. The
+    // official client consumes that query by subscription ID.
+    const enqueueTransaction = (transaction: JungleBusTransaction) => {
       this.eventQueue.push({
         type: 'transaction',
-        data: JSON.parse(event.data),
+        data: transaction,
         timestamp: new Date()
       })
     }
+
+    this.jungleBusSubscription = await this.jungleBusClient.Subscribe(
+      this.config.jungleBus.subscriptionId,
+      this.config.jungleBus.fromBlock,
+      enqueueTransaction,
+      undefined,
+      (error) => console.error('JungleBus error:', error),
+      enqueueTransaction
+    )
 
     // Schedule periodic events
     setInterval(() => {
@@ -282,10 +302,16 @@ const autoRefillRule: AgentRule = {
 // Create and run the tip bot
 export async function startTipBot(): Promise<AutonomousAgent> {
   const wallet = new BSVWallet(process.env.TIP_BOT_WIF, 'mainnet')
+  const subscriptionId = process.env.JUNGLEBUS_SUBSCRIPTION_ID
+  if (!subscriptionId) throw new Error('JUNGLEBUS_SUBSCRIPTION_ID is required')
 
   const agent = new AutonomousAgent({
     name: 'TipBot',
     wallet,
+    jungleBus: {
+      subscriptionId,
+      fromBlock: Number(process.env.JUNGLEBUS_FROM_BLOCK ?? 0)
+    },
     goals: [
       'Reward users who engage with the community',
       'Maintain sufficient balance for operations'

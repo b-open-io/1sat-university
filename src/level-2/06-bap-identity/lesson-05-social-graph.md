@@ -43,54 +43,52 @@ Mutual connection: Alice <--[follows]--> Bob
 
 ```typescript
 // Follow (directional)
-const FOLLOW_URN = 'urn:bap:social:follow'
+const FOLLOW_URN = (bapId: string, nonce: string) =>
+  `urn:bap:id:${bapId}:follow:true:${nonce}`
 
 // Unfollow (revokes follow)
-const UNFOLLOW_URN = 'urn:bap:social:unfollow'
+const UNFOLLOW_URN = (bapId: string, nonce: string) =>
+  `urn:bap:id:${bapId}:follow:false:${nonce}`
 
 // Block (prevents following)
-const BLOCK_URN = 'urn:bap:social:block'
+const BLOCK_URN = (bapId: string, nonce: string) =>
+  `urn:bap:id:${bapId}:blocked:true:${nonce}`
 
 // Friend request (pending mutual)
-const FRIEND_REQUEST_URN = 'urn:bap:social:friend:request'
-const FRIEND_ACCEPT_URN = 'urn:bap:social:friend:accept'
+const FRIEND_REQUEST_URN = (bapId: string, nonce: string) =>
+  `urn:bap:id:${bapId}:friend:requested:${nonce}`
+const FRIEND_ACCEPT_URN = (bapId: string, nonce: string) =>
+  `urn:bap:id:${bapId}:friend:accepted:${nonce}`
 ```
+
+The ATTEST output commits to the hash, not the cleartext URN. A social
+application must retain or publish the disclosed preimage it wants indexers to
+interpret.
 
 ## Implementing Follow/Unfollow
 
 ### Follow an Identity
 
 ```typescript
-import { PrivateKey } from '@bsv/sdk'
-import { fetchPayUtxos } from 'js-1sat-ord'
+import { attest } from '@1sat/actions'
+import { Hash, Utils } from '@bsv/sdk'
+
+async function publishSocialClaim(urn: string, counter: number) {
+  const attestationHash = Utils.toHex(Hash.sha256(urn, 'utf8'))
+  const result = await attest.execute(ctx, {
+    attestationHash,
+    counter: counter.toString(),
+  })
+  if (result.error) throw new Error(result.error)
+  return result.txid
+}
 
 async function followIdentity(
-  myIdentity: BAPIdentity,
-  theirIdentityKey: string,
-  paymentKey: PrivateKey,
+  theirBapId: string,
   sequenceNumber: number = 1
 ) {
-  console.log('Following:', theirIdentityKey)
-
-  const paymentUtxos = await fetchPayUtxos(
-    paymentKey.toPublicKey().toAddress()
-  )
-
-  const tx = createAttestationTransaction(
-    myIdentity,
-    theirIdentityKey,
-    'urn:bap:social:follow',
-    sequenceNumber,
-    paymentUtxos[0],
-    paymentKey
-  )
-
-  await tx.sign()
-  await tx.fee()
-  const result = await tx.broadcast()
-
-  console.log(' Follow transaction:', result.txid)
-  return result.txid
+  const urn = FOLLOW_URN(theirBapId, crypto.randomUUID())
+  return publishSocialClaim(urn, sequenceNumber)
 }
 ```
 
@@ -98,73 +96,55 @@ async function followIdentity(
 
 ```typescript
 async function unfollowIdentity(
-  myIdentity: BAPIdentity,
-  theirIdentityKey: string,
-  paymentKey: PrivateKey,
+  theirBapId: string,
   previousSequence: number
 ) {
-  console.log('Unfollowing:', theirIdentityKey)
-
-  const paymentUtxos = await fetchPayUtxos(
-    paymentKey.toPublicKey().toAddress()
-  )
-
-  // Increment sequence to supersede follow
   const newSequence = previousSequence + 1
-
-  const tx = createAttestationTransaction(
-    myIdentity,
-    theirIdentityKey,
-    'urn:bap:social:unfollow',
-    newSequence,
-    paymentUtxos[0],
-    paymentKey
-  )
-
-  await tx.sign()
-  await tx.fee()
-  const result = await tx.broadcast()
-
-  console.log(' Unfollow transaction:', result.txid)
-  return result.txid
+  const urn = UNFOLLOW_URN(theirBapId, crypto.randomUUID())
+  return publishSocialClaim(urn, newSequence)
 }
 ```
 
 ### Check Follow Status
 
+The next query examples are **intentional pseudocode**, not the raw BAP wire
+format. They assume an indexer has verified AIP, received the disclosed URN
+preimage, checked its hash, and normalized it to this shape:
+
+```typescript
+interface SocialClaim {
+  attesterBapId: string
+  subjectBapId: string
+  attribute: 'follow' | 'blocked'
+  value: boolean
+  counter: number
+}
+```
+
 ```typescript
 async function getFollowStatus(
-  followerAddress: string,
-  followeeIdentityKey: string
+  followerBapId: string,
+  followeeBapId: string
 ): Promise<'following' | 'not-following' | 'blocked'> {
-  const attestations = await getAttestations(followerAddress)
+  const claims: SocialClaim[] = await getDisclosedSocialClaims(followerBapId)
 
-  // Filter attestations for this specific identity
-  const relevantAttestations = attestations
-    .filter(att => att.attesteeIdentityKey === followeeIdentityKey)
-    .filter(att => att.urn.startsWith('urn:bap:social:'))
-    .sort((a, b) => b.sequence - a.sequence) // Latest first
+  const relevant = claims
+    .filter(claim => claim.subjectBapId === followeeBapId)
+    .sort((a, b) => b.counter - a.counter)
 
-  if (relevantAttestations.length === 0) {
-    return 'not-following'
-  }
+  if (relevant.length === 0) return 'not-following'
 
-  // Check latest attestation
-  const latest = relevantAttestations[0]
+  const latest = relevant[0]
 
-  if (latest.urn === 'urn:bap:social:follow') {
-    return 'following'
-  } else if (latest.urn === 'urn:bap:social:block') {
-    return 'blocked'
-  } else {
-    return 'not-following'
-  }
+  if (latest.attribute === 'blocked' && latest.value) return 'blocked'
+  if (latest.attribute === 'follow' && latest.value) return 'following'
+  return 'not-following'
 }
 
 // Usage
 const status = await getFollowStatus(
-  '1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2',
-  'AJz8x2BXf3e4K...'
+  'alice-bap-id',
+  'bob-bap-id'
 )
 console.log('Follow status:', status)
 ```
@@ -174,36 +154,24 @@ console.log('Follow status:', status)
 ### Get Following List
 
 ```typescript
-async function getFollowing(identityAddress: string): Promise<string[]> {
-  const attestations = await getAttestations(identityAddress)
+async function getFollowing(bapId: string): Promise<string[]> {
+  const claims: SocialClaim[] = await getDisclosedSocialClaims(bapId)
+  const latestBySubject = new Map<string, SocialClaim>()
 
-  // Group by attestee
-  const followMap = new Map<string, any>()
-
-  for (const att of attestations) {
-    if (!att.urn.startsWith('urn:bap:social:')) continue
-
-    const existing = followMap.get(att.attesteeIdentityKey)
-
-    if (!existing || att.sequence > existing.sequence) {
-      followMap.set(att.attesteeIdentityKey, att)
+  for (const claim of claims.filter(c => c.attribute === 'follow')) {
+    const existing = latestBySubject.get(claim.subjectBapId)
+    if (!existing || claim.counter > existing.counter) {
+      latestBySubject.set(claim.subjectBapId, claim)
     }
   }
 
-  // Filter to only active follows
-  const following: string[] = []
-
-  for (const [identityKey, attestation] of followMap) {
-    if (attestation.urn === 'urn:bap:social:follow') {
-      following.push(identityKey)
-    }
-  }
-
-  return following
+  return [...latestBySubject.values()]
+    .filter(claim => claim.value)
+    .map(claim => claim.subjectBapId)
 }
 
 // Usage
-const following = await getFollowing('1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2')
+const following = await getFollowing('alice-bap-id')
 console.log('Following count:', following.length)
 console.log('Following:', following)
 ```
@@ -211,43 +179,24 @@ console.log('Following:', following)
 ### Get Followers List
 
 ```typescript
-async function getFollowers(identityKey: string): Promise<string[]> {
-  // Query Sigma Identity API for attestations TO this identity
-  const response = await fetch(
-    `https://api.sigmaidentity.com/v1/attestations/to/${identityKey}?urn=urn:bap:social:follow`
-  )
+async function getFollowers(subjectBapId: string): Promise<string[]> {
+  const claims: SocialClaim[] = await getClaimsToSubject(subjectBapId)
+  const latestByAttester = new Map<string, SocialClaim>()
 
-  const data = await response.json()
-
-  if (data.status !== 'OK') {
-    return []
-  }
-
-  // Group by attester and get latest
-  const followerMap = new Map<string, any>()
-
-  for (const att of data.result) {
-    const existing = followerMap.get(att.attesterAddress)
-
-    if (!existing || att.sequence > existing.sequence) {
-      followerMap.set(att.attesterAddress, att)
+  for (const claim of claims.filter(c => c.attribute === 'follow')) {
+    const existing = latestByAttester.get(claim.attesterBapId)
+    if (!existing || claim.counter > existing.counter) {
+      latestByAttester.set(claim.attesterBapId, claim)
     }
   }
 
-  // Filter active follows
-  const followers: string[] = []
-
-  for (const [address, attestation] of followerMap) {
-    if (attestation.urn === 'urn:bap:social:follow') {
-      followers.push(address)
-    }
-  }
-
-  return followers
+  return [...latestByAttester.values()]
+    .filter(claim => claim.value)
+    .map(claim => claim.attesterBapId)
 }
 
 // Usage
-const followers = await getFollowers('AJz8x2BXf3e4K...')
+const followers = await getFollowers('bob-bap-id')
 console.log('Follower count:', followers.length)
 ```
 
@@ -531,17 +480,17 @@ All BAP attestations are **permanently public** on the blockchain:
 
 **Privacy Strategies**:
 
-1. **Multiple Identities**: Use different identities for different contexts
+1. **Separate wallet accounts**: Use independently backed-up accounts when
+personas must not share one BAP root.
 ```typescript
-const personalIdentity = deriveIdentitySigningKey(masterKey, 0)
-const professionalIdentity = deriveIdentitySigningKey(masterKey, 1)
-const anonymousIdentity = deriveIdentitySigningKey(masterKey, 2)
+const personal = createContext(personalWallet, { services })
+const professional = createContext(professionalWallet, { services })
 ```
 
 2. **Selective Following**: Only follow publicly
 ```typescript
 // Public follow for discoverable connections
-await followIdentity(publicIdentity, theirKey, paymentKey)
+await followIdentity(theirBapId)
 
 // Private connections managed off-chain or via encryption
 ```
@@ -549,7 +498,7 @@ await followIdentity(publicIdentity, theirKey, paymentKey)
 3. **Attestation Privacy**: Use encrypted attestations for sensitive data
 ```typescript
 // Public attestation
-const publicAttestation = 'urn:bap:social:follow'
+const publicAttestation = FOLLOW_URN(theirBapId, crypto.randomUUID())
 
 // Private/encrypted attestation (data off-chain)
 const privateAttestation = 'urn:myapp:private:connection'
@@ -559,13 +508,9 @@ const privateAttestation = 'urn:myapp:private:connection'
 ### Anonymity Patterns
 
 ```typescript
-// Create anonymous identity
-const anonymousIdentity = deriveIdentitySigningKey(
-  PrivateKey.fromRandom(), // New master key
-  0
-)
-
-// Don't link to other identities
+// Use a separately initialized wallet account and publish only if the persona
+// actually needs an on-chain BAP identity.
+// Don't link it to other identities.
 // Don't set identifying attributes
 // Use Tor for transaction broadcast
 // Use mixed payment UTXOs
@@ -683,7 +628,7 @@ async function generateSocialFeed(
     const attestations = await getAttestations(/* address */)
 
     for (const att of attestations) {
-      if (att.urn === 'urn:bap:social:follow') {
+      if (att.attribute === 'follow' && att.value === true) {
         feedItems.push({
           type: 'follow',
           from: att.attesterAddress,

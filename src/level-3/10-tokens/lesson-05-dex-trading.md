@@ -61,12 +61,18 @@ Liquidity providers earn fees
 ### Creating a Token Listing
 
 ```typescript
-import { createOrdListings, oneSatBroadcaster } from 'js-1sat-ord'
+import {
+  createOrdTokenListings,
+  oneSatBroadcaster,
+  TokenType
+} from 'js-1sat-ord'
 import { fetchPayUtxos, fetchTokenUtxos } from 'js-1sat-ord'
 
 const createTokenListing = async (
   tokenId: string,
   tokenUtxo: any,  // The token UTXO to sell
+  tokenAmount: number,
+  decimals: number,
   priceInSatoshis: number,
   sellerPayAddress: string,  // Address to receive payment
   sellerOrdAddress: string,  // Address to return token if unsold
@@ -83,14 +89,19 @@ const createTokenListing = async (
   }
 
   // Create listing
-  const { tx } = await createOrdListings({
+  const { tx } = await createOrdTokenListings({
     utxos: [paymentUtxos[0]],
     listings: [{
       payAddress: sellerPayAddress,
       price: priceInSatoshis,
-      listingUtxo: tokenUtxo,
+      tokens: tokenAmount,
       ordAddress: sellerOrdAddress
     }],
+    protocol: TokenType.BSV21,
+    tokenID: tokenId,
+    decimals,
+    inputTokens: [tokenUtxo],
+    tokenChangeAddress: sellerOrdAddress,
     paymentPk,
     ordPk
   })
@@ -110,7 +121,7 @@ const createTokenListing = async (
 
 // Usage
 const tokenUtxos = await fetchTokenUtxos(
-  TokenType.BSV20,
+  TokenType.BSV21,
   tokenId,
   sellerOrdAddress
 )
@@ -118,6 +129,8 @@ const tokenUtxos = await fetchTokenUtxos(
 const listing = await createTokenListing(
   tokenId,
   tokenUtxos[0],        // List first token UTXO
+  100,                  // Token amount to list
+  0,                    // Deployment decimals
   100000,               // Price: 100,000 sats (0.001 BSV)
   sellerPayAddress,
   sellerOrdAddress,
@@ -129,9 +142,10 @@ const listing = await createTokenListing(
 ### Purchasing a Listing
 
 ```typescript
-import { purchaseOrdListing } from 'js-1sat-ord'
+import { purchaseOrdTokenListing, TokenType } from 'js-1sat-ord'
 
 const purchaseToken = async (
+  tokenId: string,
   listingUtxo: any,  // The listing UTXO
   buyerOrdAddress: string,  // Where to receive token
   paymentPk: PrivateKey
@@ -155,7 +169,9 @@ const purchaseToken = async (
   }
 
   // Purchase listing
-  const { tx } = await purchaseOrdListing({
+  const { tx } = await purchaseOrdTokenListing({
+    protocol: TokenType.BSV21,
+    tokenID: tokenId,
     utxos: paymentUtxos,
     paymentPk,
     listingUtxo,
@@ -328,6 +344,8 @@ const offer = await createTradeOffer(
 ### Accepting a Trade Offer
 
 ```typescript
+import { transferOrdTokens } from 'js-1sat-ord'
+
 const acceptTradeOffer = async (
   offer: TradeOffer,
   acceptorOrdPk: PrivateKey,
@@ -342,7 +360,7 @@ const acceptTradeOffer = async (
 
   // Get acceptor's tokens
   const acceptorTokens = await fetchTokenUtxos(
-    TokenType.BSV20,
+    TokenType.BSV21,
     offer.requestTokenId,
     acceptorAddress
   )
@@ -368,9 +386,10 @@ const acceptTradeOffer = async (
     paymentPk.toAddress().toString()
   )
 
-  const { tx: tx1 } = await transferOrdToken({
-    protocol: TokenType.BSV20,
+  const { tx: tx1 } = await transferOrdTokens({
+    protocol: TokenType.BSV21,
     tokenID: offer.requestTokenId,
+    decimals: 0,
     utxos: [paymentUtxos[0]],
     inputTokens: acceptorTokens,
     distributions: [{
@@ -665,7 +684,7 @@ const runMarketMaker = async (config: MarketMakerConfig) => {
 
       // 5. Place new sell order (ask)
       const tokenUtxos = await fetchTokenUtxos(
-        TokenType.BSV20,
+        TokenType.BSV21,
         config.tokenId,
         mmAddress
       )
@@ -831,7 +850,7 @@ const TradingPanel = ({ tokenId, userAddress }: TradingPanelProps) => {
 
     try {
       const tokenUtxos = await fetchTokenUtxos(
-        TokenType.BSV20,
+        TokenType.BSV21,
         tokenId,
         userAddress
       )

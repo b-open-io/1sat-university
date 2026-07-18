@@ -19,7 +19,7 @@ After completing this module, you will:
 - Strong understanding of transaction structure
 - Proficiency with TypeScript or Go
 - Basic knowledge of event-driven architecture
-- Familiarity with Server-Sent Events (SSE) or WebSockets
+- Familiarity with event-driven application design
 
 ## Lessons
 
@@ -29,7 +29,7 @@ After completing this module, you will:
 **Topics Covered:**
 - Why real-time blockchain data matters
 - Event streaming vs polling architectures
-- Server-Sent Events (SSE) fundamentals
+- Streaming transport concepts and official JungleBus clients
 - WebSocket alternatives
 - Choosing the right streaming pattern
 
@@ -141,11 +141,11 @@ Build a complete marketplace tracker featuring:
 ### JungleBus Documentation
 - [JungleBus API Docs](https://junglebus.gorillapool.io/) - Official documentation
 - [GorillaPool Services](https://gorilla.gorillapool.io/) - All GP services
-- [SSE Specification](https://html.spec.whatwg.org/multipage/server-sent-events.html) - W3C standard
+- [Public REST tip](https://junglebus.gorillapool.io/v1/block_header/tip) - No-key live endpoint
 
 ### Development Libraries
 - [@bsv/sdk](https://www.npmjs.com/package/@bsv/sdk) - Transaction parsing
-- [eventsource](https://www.npmjs.com/package/eventsource) - SSE client for Node.js
+- [`@gorillapool/js-junglebus`](https://www.npmjs.com/package/@gorillapool/js-junglebus) - Official JavaScript client
 - [better-sqlite3](https://www.npmjs.com/package/better-sqlite3) - Fast local database
 - [bullmq](https://www.npmjs.com/package/bullmq) - Redis-based job queue
 
@@ -200,13 +200,13 @@ Build a complete marketplace tracker featuring:
 
 ### Technical Concepts
 - **Event Streaming**: Push-based real-time data delivery
-- **Server-Sent Events**: HTTP-based streaming protocol
+- **Subscription ID**: Dashboard-created server-side query used by official clients
 - **Subscription Patterns**: Address, protocol, and wildcard subscriptions
 - **Backpressure**: Managing fast producers and slow consumers
 - **State Synchronization**: Keeping indexers in sync with blockchain
 
 ### Practical Skills
-- Building resilient SSE clients
+- Managing official client subscriptions and replay cursors
 - Transaction parsing at scale
 - Database schema design for blockchain data
 - Queue-based processing architectures
@@ -238,7 +238,7 @@ JungleBus changes how blockchain applications work:
 - **Real-time**: Sub-second transaction notifications
 - **Efficient**: No polling, no wasted resources
 - **Scalable**: Subscribe to exactly what you need
-- **Reliable**: Built on proven SSE technology
+- **Reliable**: Official clients handle transport, replay, and reconnection
 - **Low Cost**: Free for reasonable usage
 
 Real-time data streaming underpins modern BSV applications. Whether you're building a social network, marketplace, or analytics platform, JungleBus provides the foundation for responsive applications that match user expectations from Web2 while using blockchain's unique properties.

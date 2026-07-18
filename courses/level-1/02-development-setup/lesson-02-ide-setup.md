@@ -556,7 +556,7 @@ console.log('Setup Test Results:');
 console.log('==================');
 console.log(`Address: ${address}`);
 console.log(`WIF: ${privateKey.toWif()}`);
-console.log(`Pub Key: ${publicKey.toHex()}`);
+console.log(`Pub Key: ${publicKey.toDER('hex')}`);
 
 // Test breakpoint here
 debugger;

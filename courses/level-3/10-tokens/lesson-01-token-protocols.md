@@ -26,8 +26,9 @@ After this lesson, you will:
 - **True Ownership**: Tokens move with satoshis in UTXOs
 
 ### BSV Token Protocols (2024+)
-- **BSV20**: Fungible tokens (like ERC-20)
-- **BSV21**: Non-fungible tokens with collections (like ERC-721)
+- **BSV20**: Fungible tokens identified by a ticker
+- **BSV21**: Fungible tokens identified by their deployment outpoint
+- **NFTs**: 1Sat Ordinal inscriptions, with MAP metadata for collections
 - **1Sat Ordinals**: The infrastructure powering both protocols
 
 ## What are 1Sat Ordinals?
@@ -100,70 +101,43 @@ BSV20 is the fungible token standard, similar to ERC-20 on Ethereum.
 4. **Supply Cap**: Maximum supply enforced by protocol
 5. **UTXO-Based**: Each amount is separate UTXO
 
-### Real-World BSV20 Example
+### BSV20 Tooling Note
 
-```typescript
-import { deployBsv21Token } from 'js-1sat-ord'
+The current `@1sat/actions` token module is BSV21-first. Do not use a BSV21
+deployment helper and label the result BSV20. When maintaining a BSV20 system,
+use protocol-specific legacy tooling and test its indexer compatibility.
 
-// Deploy a fungible token
-const { tx, tokenId } = await deployBsv21Token({
-  symbol: "DURO",
-  decimals: 8,
-  icon: iconOutpoint, // Optional icon inscription
-  utxos: paymentUtxos,
-  initialDistribution: {
-    address: founderAddress,
-    tokens: 1000000 // Initial supply
-  },
-  paymentPk: privateKey,
-  destinationAddress: tokenAddress
-})
+## BSV21: Fungible Tokens with Outpoint IDs
 
-console.log('Token deployed:', tokenId)
-// tokenId format: "txid_vout"
-```
+BSV21 is a fungible token protocol. Unlike ticker-based BSV20, a BSV21 token's
+deployment outpoint is its identity, so two deployments may use the same symbol
+without being the same asset.
 
-## BSV21: Non-Fungible Tokens
+### Protocol and API Model
 
-BSV21 is the NFT standard with native collection support.
+The current `@1sat/actions` implementation supports fixed-supply and
+authority-based BSV21 deployments. The CLI exposes both paths:
 
-### Protocol Structure
+```bash
+# Fixed supply; the result includes tokenId = <deploy-txid>_0
+1sat tokens deploy-mint --symbol POINTS --amount 1000000 --decimals 2
 
-**Collection Deploy:**
-```json
-{
-  "p": "bsv-21",
-  "op": "deploy",
-  "name": "BSV Punks",
-  "symbol": "BSVPUNK",
-  "description": "10,000 unique punks on BSV"
-}
-```
+# Mintable supply; keep the returned auth outpoint safe
+1sat tokens deploy-auth --symbol CREDITS --decimals 0
+1sat tokens mint --token-id <deploy-txid>_0 --amount 1000
 
-**NFT Mint (within collection):**
-```json
-{
-  "p": "bsv-21",
-  "op": "mint",
-  "collectionId": "abc123_0",
-  "name": "BSV Punk #1234",
-  "traits": {
-    "background": "blue",
-    "hat": "beanie",
-    "rarity": "rare"
-  }
-}
+1sat tokens send --token-id <deploy-txid>_0 --to <address> --amount 250
 ```
 
 ### BSV21 Characteristics
 
-1. **Non-Fungible**: Each token is unique
-2. **Collections**: Group related NFTs together
-3. **Rich Metadata**: JSON attributes on-chain
-4. **Media Inscriptions**: Images, videos, etc.
-5. **Provenance**: Complete ownership history
+1. **Fungible**: Units with the same token ID and amount are interchangeable
+2. **Outpoint identity**: The deployment outpoint is the token ID
+3. **Explicit decimals**: Display precision is part of the token definition
+4. **Fixed or authorized minting**: Deployment selects the supply model
+5. **UTXO balances**: Transfers split and merge token amounts
 
-### Real-World BSV21 Example
+### Real-World NFT Example
 
 ```typescript
 import { createOrdinals, type CreateOrdinalsConfig } from 'js-1sat-ord'
@@ -198,14 +172,12 @@ await tx.broadcast(oneSatBroadcaster())
 
 | Feature | BSV20 | BSV21 |
 |---------|-------|-------|
-| **Type** | Fungible | Non-Fungible |
-| **Use Case** | Currencies, points, shares | Art, collectibles, gaming items |
-| **Uniqueness** | All tokens identical | Each token unique |
-| **Divisibility** | Divisible amounts | Indivisible (1 NFT = 1 UTXO) |
-| **Metadata** | Minimal (ticker, amount) | Rich (name, traits, media) |
-| **Collections** | N/A | Native collection support |
-| **Supply** | Capped by deploy | Unlimited (per collection) |
-| **Typical Size** | ~100 bytes | 1KB - 1MB+ (with media) |
+| **Type** | Fungible | Fungible |
+| **Identity** | Ticker | Deployment outpoint (`txid_vout`) |
+| **Units** | Interchangeable per ticker | Interchangeable per token ID |
+| **Divisibility** | Protocol-defined | Explicit `decimals` value |
+| **Supply** | Deploy/mint rules | Fixed supply or an authorization UTXO |
+| **Collections** | Not part of the token protocol | Not part of the token protocol; use MAP metadata |
 
 ## Token Use Cases
 
@@ -233,25 +205,13 @@ await tx.broadcast(oneSatBroadcaster())
 
 ### BSV21 Use Cases
 
-1. **Digital Art**
-   - Generative art collections
-   - 1/1 artwork pieces
-   - Photography portfolios
+1. **Loyalty and reward points** with a unique issuer-defined token ID
+2. **Game currencies** that need split and merge transfers
+3. **Credits and vouchers** with fixed or authorized minting
+4. **Tokenized shares** where symbol collisions must not identify the asset
 
-2. **Gaming NFTs**
-   - Character skins
-   - Weapons and items
-   - Land parcels
-
-3. **Collectibles**
-   - Trading cards
-   - Sports memorabilia
-   - Limited editions
-
-4. **Memberships**
-   - Access passes
-   - Event tickets
-   - Subscription tokens
+NFT art, collectibles, and unique game items use 1Sat Ordinal inscriptions.
+MAP `collection` and `collectionItem` records group those inscriptions.
 
 ## Token Economics
 
@@ -274,14 +234,12 @@ BSV20 typically uses fair launch:
 ### Initial Distribution (BSV21)
 
 BSV21 supports initial distribution:
-```typescript
-const { tx, tokenId } = await deployBsv21Token({
-  symbol: "ASSET",
-  initialDistribution: {
-    address: founderAddress,
-    tokens: 1000000
-  }
-})
+```bash
+1sat tokens deploy-mint \
+  --symbol ASSET \
+  --amount 1000000 \
+  --decimals 0 \
+  --to <founder-address>
 ```
 
 **Benefits:**
@@ -298,9 +256,9 @@ const { tx, tokenId } = await deployBsv21Token({
 - Transfer: ~$0.001 per transfer
 
 **BSV21 Costs:**
-- Collection deploy: ~$0.001
-- NFT mint: $0.001 - $0.10 (depends on media size)
-- Transfer: ~$0.001
+- Deployment and transfer fees depend on serialized transaction size
+- Token transfers normally carry small scripts, unlike media inscriptions
+- Estimate fees from the actual transaction instead of hard-coding a USD price
 
 BSV's low fees make micro-transactions viable.
 
@@ -381,7 +339,7 @@ Similar to Ethereum's ERC standards:
 
 - **BRC-20**: (Different from BSV20!) Early Bitcoin token standard
 - **BSV20**: BSV-specific fungible token standard
-- **BSV21**: BSV-specific NFT standard
+- **BSV21**: BSV-specific fungible token protocol with outpoint identity
 
 ### Key Differences from Other Chains
 
@@ -425,25 +383,14 @@ Format: "collection_deploy_txid_vout"
 Example: "def456abc123...321_0"
 ```
 
+Collection IDs identify ordinal collection inscriptions; they are MAP metadata,
+not BSV21 token IDs.
+
 ## Checking Token Balances
 
-```typescript
-import { fetchTokenUtxos, TokenType } from 'js-1sat-ord'
-
-// Fetch BSV20 token balance
-const tokenUtxos = await fetchTokenUtxos(
-  TokenType.BSV20,
-  "DURO_0",  // tokenId
-  ownerAddress
-)
-
-// Calculate total balance
-const totalBalance = tokenUtxos.reduce(
-  (sum, utxo) => sum + (utxo.amt || 0),
-  0
-)
-
-console.log(`Balance: ${totalBalance} DURO`)
+```bash
+1sat tokens balances
+1sat tokens list --token-id <deploy-txid>_0
 ```
 
 ## Protocol Validation
@@ -458,10 +405,10 @@ Token protocols have strict validation rules:
 - Transfers must have valid token UTXOs
 
 **BSV21 Rules:**
-- Collection ID must be valid outpoint
-- NFT must reference valid collection
-- Metadata must be valid JSON
-- Each NFT is unique (1 UTXO = 1 NFT)
+- Token ID must be the deployment outpoint
+- Input and output amounts must balance unless the mint authorization permits supply creation
+- Decimal precision is defined by the deployment
+- Transfers must preserve the BSV21 locking-script rules
 
 **Indexer Enforcement:**
 Indexers validate all rules and ignore invalid transactions. Always test with small amounts first.
@@ -502,8 +449,8 @@ console.log('DURO stats:', duroToken)
 ## Key Takeaways
 
 1. **BSV20 is for fungible tokens** (currencies, points)
-2. **BSV21 is for NFTs** (art, collectibles, gaming items)
-3. **1Sat Ordinals provide the foundation** for both protocols
+2. **BSV21 is also fungible**, but uses the deployment outpoint as identity
+3. **NFTs are 1Sat Ordinal inscriptions**; MAP metadata links collections and items
 4. **UTXO model** gives true ownership and parallel processing
 5. **Low fees** enable micro-transactions and mass adoption
 6. **Fair launch** model supports community-driven tokens
@@ -518,7 +465,8 @@ console.log('DURO stats:', duroToken)
 
 ## What's Next?
 
-The next lesson covers BSV20 fungible tokens in depth, including how to deploy, mint, and transfer them using js-1sat-ord.
+The next lesson covers fungible tokens in depth using `@1sat/actions` and the
+`1sat` CLI, with legacy `js-1sat-ord` notes where migration matters.
 
 [→ Continue to Lesson 10.2: Fungible Tokens (BSV20)](./lesson-02-fungible-tokens.md)
 
@@ -526,9 +474,7 @@ The next lesson covers BSV20 fungible tokens in depth, including how to deploy, 
 
 ## Additional Resources
 
-- [1Sat Ordinals Docs](https://docs.1satordinals.com/) - Official documentation
-- [BSV20 Specification](https://docs.1satordinals.com/bsv20) - Protocol spec
-- [BSV21 Standard](https://docs.1satordinals.com/bsv21) - NFT standard
+- [`@1sat/actions`](https://www.npmjs.com/package/@1sat/actions) - Current wallet actions
 - [js-1sat-ord GitHub](https://github.com/shruggr/js-1sat-ord) - Library source code
 - [BRC Standards](https://brc.dev/) - Bitcoin Request for Comments
 

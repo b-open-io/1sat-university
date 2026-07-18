@@ -1,4 +1,4 @@
-# Lesson 7.3: Collections and Metadata
+# Lesson 3.3: Collections and Metadata
 
 ## Learning Objectives
 
@@ -38,57 +38,29 @@ Collection Items (child inscriptions)
 
 ### Collection Parent Inscription
 
-The parent inscription establishes the collection and contains:
+The parent is a normal one-satoshi inscription with MAP metadata. `mintCollection` emits these fields; nested MAP values are JSON strings on-chain:
 
 ```json
 {
-  "p": "1sat-ordinals",
-  "op": "collection",
+  "app": "cool-punks",
+  "type": "ord",
   "name": "Cool Punks",
-  "description": "10,000 unique punks on BSV",
-  "slug": "cool-punks",
-  "url": "https://coolpunks.example",
-  "royalties": {
-    "creator": "1Address...",
-    "percentage": 5
-  },
-  "supply": {
-    "max": 10000,
-    "minted": 0
-  },
-  "creator": {
-    "name": "Alice",
-    "address": "1CreatorAddress...",
-    "signature": "..."
-  },
-  "timestamp": 1704067200000
+  "subType": "collection",
+  "subTypeData": "{\"description\":\"10,000 unique punks on BSV\",\"quantity\":10000,\"rarityLabels\":[],\"traits\":{}}"
 }
 ```
 
 ### Collection Item Inscription
 
-Each item references the parent and defines its unique attributes:
+Each item carries a binary parent reference and MAP metadata whose `subTypeData.collectionId` points to the parent's origin outpoint:
 
 ```json
 {
-  "p": "1sat-ordinals",
-  "op": "mint",
-  "collection": "abc123def456_0",
-  "number": 1,
+  "app": "cool-punks",
+  "type": "ord",
   "name": "Cool Punk #1",
-  "description": "The first punk in the collection",
-  "image": "ordinal://xyz789.../content",
-  "attributes": [
-    { "trait_type": "Background", "value": "Blue" },
-    { "trait_type": "Skin", "value": "Green" },
-    { "trait_type": "Eyes", "value": "Laser" },
-    { "trait_type": "Mouth", "value": "Smile" },
-    { "trait_type": "Accessory", "value": "Hat" }
-  ],
-  "rarity": {
-    "score": 87.5,
-    "rank": 234
-  }
+  "subType": "collectionItem",
+  "subTypeData": "{\"collectionId\":\"abc123def456..._0\",\"mintNumber\":1,\"rank\":234,\"rarityLabel\":\"rare\",\"traits\":[{\"name\":\"Background\",\"value\":\"Blue\"}]}"
 }
 ```
 
@@ -98,181 +70,67 @@ Each item references the parent and defines its unique attributes:
 
 MAP is used to attach structured metadata to Bitcoin transactions:
 
-```typescript
-import { createOrdinals } from 'js-1sat-ord';
+The collection actions build MAP internally. Collection parents use `type=ord`, `subType=collection`, and JSON-stringified `subTypeData`. Items use `subType=collectionItem` with their parent origin in `subTypeData.collectionId`.
 
-// Create inscription with MAP metadata
-const metadata = {
-  app: 'cool-punks',
-  type: 'ord',
-  name: 'Cool Punk #1',
-  collection: 'cool-punks',
-  number: '1',
-  rarity: '87.5'
-};
+### ORDFS References
 
-// MAP is included in the inscription
-const inscription = {
-  dataB64: imageData.toString('base64'),
-  contentType: 'image/png',
-  map: metadata  // MAP protocol metadata
-};
-```
-
-### B:// Protocol
-
-The B:// protocol allows referencing on-chain content:
+ORDFS serves on-chain content by inscription outpoint. An item can also use an existing ORDFS reference as its directory default entry:
 
 ```typescript
 // Reference another ordinal's content
-const metadataInscription = {
+const itemInput = {
   name: 'Cool Punk #1',
-  description: 'First in the collection',
-  image: 'b://abc123def456.../content',  // References on-chain image
-  attributes: [...]
-};
+  collectionId: 'abc123def456..._0',
+  ref: 'def456abc123..._0'
+}
 ```
 
-**B:// URL Format**:
-- `b://[txid]/content` - References transaction content
-- `b://[txid].[vout]/content` - References specific output
+The action encodes this as `ord-fs/json` content and still adds the implemented collection parent and MAP metadata.
 
 ### SIGMA Protocol
 
-SIGMA provides identity and signature verification:
+The collection actions apply SIGMA authorship using the current BAP identity. Do not replace this with a generic message signature; SIGMA binds authorship to transaction inputs and the target output.
 
-```typescript
-import { PrivateKey } from '@bsv/sdk';
+Both `mintCollection` and `mintCollectionItem` create a small wallet-owned anchor input and publish the final SIGMA-signed inscription. They therefore require the wallet-native path and reject an external funding provider.
 
-// Sign collection metadata with SIGMA
-const creatorKey = PrivateKey.fromWif('creator-wif');
-
-const collectionData = {
-  p: '1sat-ordinals',
-  op: 'collection',
-  name: 'Cool Punks',
-  creator: creatorKey.toAddress().toString()
-};
-
-// SIGMA signature proves creator authenticity
-const signature = creatorKey.sign(
-  Buffer.from(JSON.stringify(collectionData))
-);
-
-const signedMetadata = {
-  ...collectionData,
-  signature: signature.toHex()
-};
-```
+They also require a published BAP identity because SIGMA resolves the wallet's current BAP signing key. Run `1sat identity create` before the collection examples if this wallet has no identity yet.
 
 ## Creating Collection Parent
 
 ### Step 1: Design Collection Metadata
 
 ```typescript
-interface CollectionMetadata {
-  p: string;              // Protocol
-  op: string;             // Operation (collection)
-  name: string;           // Collection name
-  description: string;    // Description
-  slug: string;           // URL-friendly identifier
-  url?: string;           // Collection website
-  image?: string;         // Collection image
-  supply: {
-    max: number;          // Maximum items
-    minted?: number;      // Currently minted
-  };
-  royalties?: {
-    creator: string;      // Creator address
-    percentage: number;   // Royalty percentage
-  };
-  creator: {
-    name: string;         // Creator name
-    address: string;      // Creator address
-    signature?: string;   // SIGMA signature
-  };
-  attributes?: string[];  // Possible traits
-  timestamp: number;      // Creation time
-}
-
-const collectionMetadata: CollectionMetadata = {
-  p: '1sat-ordinals',
-  op: 'collection',
+const collectionInput = {
+  base64Content: collectionIcon.toString('base64'),
+  contentType: 'image/png',
   name: 'Pixel Pandas',
   description: '5,000 unique pixel art pandas living on BSV',
-  slug: 'pixel-pandas',
-  url: 'https://pixelpandas.example',
-  supply: {
-    max: 5000,
-    minted: 0
+  quantity: 5000,
+  app: 'pixel-pandas',
+  traits: {
+    Background: {
+      values: ['Blue', 'Green', 'Purple'],
+      occurancePercentages: ['50', '35', '15']
+    }
   },
-  royalties: {
-    creator: creatorAddress,
-    percentage: 5
-  },
-  creator: {
-    name: 'PandaArtist',
-    address: creatorAddress
-  },
-  attributes: [
-    'Background', 'Body', 'Eyes', 'Mouth',
-    'Accessory', 'Special'
-  ],
-  timestamp: Date.now()
-};
+  rarityLabels: [{ common: '0.50' }, { rare: '0.10' }]
+}
 ```
 
 ### Step 2: Create Parent Inscription
 
 ```typescript
-import { createOrdinals, oneSatBroadcaster } from 'js-1sat-ord';
-import { PrivateKey } from '@bsv/sdk';
+import {
+  createContext,
+  mintCollection,
+  mintCollectionItem
+} from '@1sat/actions'
 
-async function createCollectionParent(
-  metadata: CollectionMetadata,
-  creatorPk: PrivateKey,
-  ordinalAddress: string
-) {
-  // Add signature
-  const dataToSign = JSON.stringify({
-    name: metadata.name,
-    supply: metadata.supply,
-    creator: metadata.creator.address
-  });
+const ctx = createContext(wallet, { chain: 'main' })
+const collection = await mintCollection.execute(ctx, collectionInput)
 
-  const signature = creatorPk.sign(Buffer.from(dataToSign));
-  metadata.creator.signature = signature.toHex();
-
-  // Create inscription
-  const inscription = {
-    dataB64: Buffer.from(
-      JSON.stringify(metadata, null, 2)
-    ).toString('base64'),
-    contentType: 'application/json'
-  };
-
-  // Fetch payment UTXOs
-  const paymentAddress = creatorPk.toAddress().toString();
-  const payUtxos = await fetchPayUtxos(paymentAddress);
-
-  // Create ordinal
-  const config = {
-    utxos: payUtxos,
-    destinations: [{
-      address: ordinalAddress,
-      inscription
-    }],
-    paymentPk: creatorPk
-  };
-
-  const { tx } = await createOrdinals(config);
-  const result = await tx.broadcast(oneSatBroadcaster());
-
-  const collectionId = `${result.txid}_0`;
-  console.log('Collection parent created:', collectionId);
-
-  return collectionId;
-}
+if (collection.error) throw new Error(collection.error)
+console.log('Collection parent:', collection.collectionId)
 ```
 
 ## Creating Collection Items
@@ -280,23 +138,17 @@ async function createCollectionParent(
 ### Step 3: Define Item Metadata Structure
 
 ```typescript
-interface ItemMetadata {
-  p: string;                    // Protocol
-  op: string;                   // Operation (mint)
-  collection: string;           // Parent collection ID
-  number: number;               // Item number in collection
-  name: string;                 // Item name
-  description?: string;         // Item description
-  image: string;                // Image reference
-  attributes: Array<{           // Traits
-    trait_type: string;
-    value: string;
-    rarity?: number;
-  }>;
-  rarity?: {
-    score: number;              // Rarity score
-    rank?: number;              // Rank in collection
-  };
+interface CollectionItemDraft {
+  name: string
+  collectionId: string
+  mintNumber: number
+  rarityLabel?: string
+  traits: Array<{
+    name: string
+    value: string
+    rarityLabel?: string
+    occurancePercentrage?: string
+  }>
 }
 ```
 
@@ -324,7 +176,7 @@ const rarityWeights = {
 function generateRandomItem(
   collectionId: string,
   itemNumber: number
-): ItemMetadata {
+): CollectionItemDraft {
   // Randomly select traits
   const selectedTraits = {
     Background: traits.Background[Math.floor(Math.random() * traits.Background.length)],
@@ -340,21 +192,14 @@ function generateRandomItem(
   }, 0);
 
   return {
-    p: '1sat-ordinals',
-    op: 'mint',
-    collection: collectionId,
-    number: itemNumber,
+    collectionId,
+    mintNumber: itemNumber,
     name: `Pixel Panda #${itemNumber}`,
-    description: `Unique pixel panda with ${Object.values(selectedTraits).join(', ')} traits`,
-    image: '', // Will be set after image creation
-    attributes: Object.entries(selectedTraits).map(([trait_type, value]) => ({
-      trait_type,
-      value,
-      rarity: rarityWeights[trait_type][value]
-    })),
-    rarity: {
-      score: rarityScore
-    }
+    rarityLabel: rarityScore >= 20 ? 'rare' : 'common',
+    traits: Object.entries(selectedTraits).map(([name, value]) => ({
+      name,
+      value
+    }))
   };
 }
 ```
@@ -365,129 +210,42 @@ function generateRandomItem(
 async function createCollectionItem(
   collectionId: string,
   itemNumber: number,
-  imageData: Buffer,
-  paymentPk: PrivateKey,
-  ordinalAddress: string
+  imageData: Buffer
 ) {
-  // Generate metadata
-  const metadata = generateRandomItem(collectionId, itemNumber);
+  const draft = generateRandomItem(collectionId, itemNumber)
+  const result = await mintCollectionItem.execute(ctx, {
+    ...draft,
+    base64Content: imageData.toString('base64'),
+    contentType: 'image/png',
+    app: 'pixel-pandas'
+  })
 
-  // Create image inscription first
-  const imageInscription = {
-    dataB64: imageData.toString('base64'),
-    contentType: 'image/png'
-  };
-
-  const payUtxos = await fetchPayUtxos(paymentPk.toAddress().toString());
-
-  const imageConfig = {
-    utxos: [payUtxos[0]],
-    destinations: [{
-      address: ordinalAddress,
-      inscription: imageInscription
-    }],
-    paymentPk
-  };
-
-  const { tx: imageTx } = await createOrdinals(imageConfig);
-  const imageResult = await imageTx.broadcast(oneSatBroadcaster());
-
-  // Update metadata with image reference
-  metadata.image = `b://${imageResult.txid}_0/content`;
-
-  // Create metadata inscription
-  const metadataInscription = {
-    dataB64: Buffer.from(
-      JSON.stringify(metadata, null, 2)
-    ).toString('base64'),
-    contentType: 'application/json'
-  };
-
-  // Fetch fresh UTXOs for metadata inscription
-  const freshUtxos = await fetchPayUtxos(paymentPk.toAddress().toString());
-
-  const metadataConfig = {
-    utxos: [freshUtxos[0]],
-    destinations: [{
-      address: ordinalAddress,
-      inscription: metadataInscription
-    }],
-    paymentPk
-  };
-
-  const { tx: metaTx } = await createOrdinals(metadataConfig);
-  const metaResult = await metaTx.broadcast(oneSatBroadcaster());
-
-  console.log(`Item #${itemNumber} created:`);
-  console.log(`  Image: ${imageResult.txid}_0`);
-  console.log(`  Metadata: ${metaResult.txid}_0`);
-  console.log(`  Rarity Score: ${metadata.rarity.score}`);
-
-  return {
-    imageId: `${imageResult.txid}_0`,
-    metadataId: `${metaResult.txid}_0`,
-    metadata
-  };
+  if (result.error) throw new Error(result.error)
+  return `${result.txid}_0`
 }
 ```
 
 ## Combined Image + Metadata Approach
 
-A more efficient approach embeds metadata in MAP:
+A collection item is already a single inscription containing the artwork, a binary parent field, and a MAP suffix. The action builds the exact on-chain shape; callers pass structured values instead of manually flattening MAP.
 
 ```typescript
-async function createItemWithMAP(
-  collectionId: string,
-  itemNumber: number,
-  imageData: Buffer,
-  paymentPk: PrivateKey,
-  ordinalAddress: string
-) {
-  // Generate traits and metadata
-  const metadata = generateRandomItem(collectionId, itemNumber);
+const item = await mintCollectionItem.execute(ctx, {
+  base64Content: pandaPng.toString('base64'),
+  contentType: 'image/png',
+  name: 'Pixel Panda #1',
+  collectionId: collection.collectionId!,
+  mintNumber: 1,
+  rank: 234,
+  rarityLabel: 'rare',
+  traits: [
+    { name: 'Background', value: 'Blue' },
+    { name: 'Eyes', value: 'Laser', rarityLabel: 'rare' }
+  ],
+  app: 'pixel-pandas'
+})
 
-  // Create MAP data
-  const mapData = {
-    app: 'pixel-pandas',
-    type: 'ord',
-    collection: collectionId,
-    number: itemNumber.toString(),
-    name: metadata.name,
-    rarity: metadata.rarity.score.toString(),
-    // Flatten attributes for MAP
-    ...Object.fromEntries(
-      metadata.attributes.map(attr => [
-        attr.trait_type.toLowerCase(),
-        attr.value
-      ])
-    )
-  };
-
-  // Create single inscription with image + MAP
-  const inscription = {
-    dataB64: imageData.toString('base64'),
-    contentType: 'image/png',
-    map: mapData  // MAP protocol metadata
-  };
-
-  const payUtxos = await fetchPayUtxos(paymentPk.toAddress().toString());
-
-  const config = {
-    utxos: [payUtxos[0]],
-    destinations: [{
-      address: ordinalAddress,
-      inscription
-    }],
-    paymentPk
-  };
-
-  const { tx } = await createOrdinals(config);
-  const result = await tx.broadcast(oneSatBroadcaster());
-
-  console.log(`Item #${itemNumber} with MAP:`, `${result.txid}_0`);
-
-  return `${result.txid}_0`;
-}
+if (item.error) throw new Error(item.error)
 ```
 
 ## Rarity and Ranking
@@ -566,127 +324,30 @@ console.log('Rarest item:', rankedItems[0]);
 
 ### Verified Creator Signature
 
-```typescript
-import { PrivateKey, PublicKey } from '@bsv/sdk';
-
-function signCollectionItem(
-  metadata: ItemMetadata,
-  creatorPk: PrivateKey
-): ItemMetadata {
-  // Create deterministic data to sign
-  const dataToSign = JSON.stringify({
-    collection: metadata.collection,
-    number: metadata.number,
-    name: metadata.name,
-    attributes: metadata.attributes
-  });
-
-  // Sign with creator key
-  const signature = creatorPk.sign(Buffer.from(dataToSign));
-
-  return {
-    ...metadata,
-    creator: {
-      address: creatorPk.toAddress().toString(),
-      signature: signature.toHex()
-    }
-  };
-}
-
-function verifyItemSignature(
-  metadata: ItemMetadata,
-  creatorAddress: string
-): boolean {
-  if (!metadata.creator?.signature) {
-    return false;
-  }
-
-  // Reconstruct signed data
-  const dataToVerify = JSON.stringify({
-    collection: metadata.collection,
-    number: metadata.number,
-    name: metadata.name,
-    attributes: metadata.attributes
-  });
-
-  // Verify signature matches creator address
-  // (Implementation depends on signature recovery)
-  // This is a simplified example
-  return true;
-}
-```
+`mintCollection` and `mintCollectionItem` apply SIGMA with the wallet's current BAP identity. A detached `PrivateKey.sign()` value is not a SIGMA signature and must not be presented as one. Consumers should parse and verify the SIGMA script suffix against the transaction and referenced input.
 
 ### Collection Verification
 
-```typescript
-async function verifyCollectionItem(
-  itemId: string,
-  expectedCollectionId: string
-): Promise<boolean> {
-  try {
-    // Fetch item metadata from blockchain
-    const response = await fetch(
-      `https://ordinals.gorillapool.io/api/inscriptions/${itemId}`
-    );
-    const inscription = await response.json();
-
-    // Parse metadata
-    const metadata = JSON.parse(
-      Buffer.from(inscription.data, 'base64').toString()
-    );
-
-    // Verify collection reference
-    if (metadata.collection !== expectedCollectionId) {
-      console.error('Item does not belong to collection');
-      return false;
-    }
-
-    // Verify protocol
-    if (metadata.p !== '1sat-ordinals') {
-      console.error('Invalid protocol');
-      return false;
-    }
-
-    // Verify operation
-    if (metadata.op !== 'mint') {
-      console.error('Invalid operation');
-      return false;
-    }
-
-    console.log('Item verified successfully');
-    return true;
-
-  } catch (error) {
-    console.error('Verification failed:', error);
-    return false;
-  }
-}
-```
+Verify both relationships encoded by the current action: the inscription parent field contains the collection outpoint in 36-byte form, and MAP has `subType=collectionItem` with the same value in `subTypeData.collectionId`. Then verify SIGMA authorship separately. Checking invented `p` or `op` JSON fields does not validate an implemented 1Sat collection.
 
 ## Hands-On Exercises
 
 ### Exercise 1: Design Your Collection
 
-Create a collection metadata schema for your own NFT project:
+Create an input for the implemented collection action:
 
 ```typescript
 // TODO: Define your collection
-const myCollection: CollectionMetadata = {
-  p: '1sat-ordinals',
-  op: 'collection',
-  name: '', // Your collection name
-  description: '', // Description
-  slug: '', // URL slug
-  supply: {
-    max: 0 // Total supply
-  },
-  creator: {
-    name: '', // Your name
-    address: '' // Your address
-  },
-  attributes: [], // Possible traits
-  timestamp: Date.now()
-};
+const myCollection = {
+  base64Content: collectionIcon.toString('base64'),
+  contentType: 'image/png',
+  name: '',
+  description: '',
+  quantity: 10,
+  traits: {},
+  rarityLabels: [],
+  app: 'my-app'
+}
 ```
 
 ### Exercise 2: Create Trait System
@@ -737,7 +398,7 @@ console.table(ranked);
    - c) Image compression
    - d) Wallet integration
 
-3. **What is the B:// protocol used for?**
+3. **What can an ORDFS reference provide to a collection item?**
    - a) Broadcasting transactions
    - b) Referencing on-chain content
    - c) Creating backups
@@ -758,18 +419,18 @@ console.table(ranked);
 ## Key Takeaways
 
 1. **Collection architecture uses parent-child relationships** to organize related ordinals
-2. **Metadata standards (MAP, B://, SIGMA)** provide structure and discoverability
+2. **MAP collection metadata and the binary parent field** provide structure and discoverability
 3. **Rarity is calculated based on trait frequency** across the collection
 4. **Provenance is established through signatures** and verifiable on-chain data
 5. **MAP protocol allows embedding metadata** directly in inscription transactions
-6. **B:// protocol enables efficient on-chain references** between ordinals
+6. **ORDFS references enable composition from existing on-chain content**
 7. **Proper metadata structure** is essential for marketplace integration
 
 ## What's Next?
 
 In the next lesson, we'll explore how to trade and transfer ordinals, including marketplace integration, listing creation, and purchase mechanics.
 
-[→ Continue to Lesson 7.4: Trading and Transfers](./lesson-04-trading-transfers.md)
+[→ Continue to Lesson 3.4: Trading and Transfers](./lesson-04-trading-transfers.md)
 
 ---
 

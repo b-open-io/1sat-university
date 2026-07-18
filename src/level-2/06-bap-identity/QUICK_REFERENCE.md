@@ -26,7 +26,7 @@
 
 4. **Identity Rotation** (18KB)
    - Key compromise recovery
-   - BIP32 to Type42 migration
+   - `identity-{N}` signing-key rotation
    - Rotation transaction creation
    - Security best practices
 
@@ -38,44 +38,39 @@
 
 ## Key Commands
 
-### bap CLI
+### 1Sat CLI
 
 ```bash
-# Initialize
-bap init                          # Create new identity
-bap init --import <WIF>          # Import existing
-
-# Identity management
-bap list                         # List all identities
-bap id 0                        # Create ID transaction
-
-# Profile attributes
-bap alias 0 name "Alice"        # Set name
-bap alias 0 description "Bio"  # Set bio
-bap alias 0 image "url"        # Set avatar
-
-# Attestations
-bap attest 0 <id_key> <urn>    # Create attestation
-bap attestations 0              # List attestations
-
-# View profile
-bap profile 0                   # Full profile
+bun add -g @1sat/cli
+1sat init
+1sat identity create
+1sat identity info
+1sat identity update-profile --profile '{"@type":"Person","name":"Alice"}'
+1sat identity sign --message "hello"
 ```
 
 ## Key Concepts
 
-### Type42 Derivation
+### Wallet Key Derivation
 ```
-Master Key
-  └─> Member Key (invoice: "bap:0")
-      └─> Signing Key (invoice: "1-bap-identity")
-          └─> Identity Address
+protocolID = [1, "sigma"]
+identity-0 = root key and BAP ID source
+identity-1 = signing key declared by sequence 1
+identity-N = signing key declared by sequence N
 ```
+
+`publishIdentity` signs the first ID record with `identity-0` and declares
+`identity-1`. Each rotation is signed by the outgoing key and declares the next
+one. The BAP ID remains `base58(ripemd160(sha256(identity-0.address)))`.
 
 ### Transaction Types
 - **ID**: Register identity
 - **ALIAS**: Set attributes
-- **ATTEST**: Verify others
+- **ATTEST**: Publish an attestation hash and counter
+- **REVOKE**: Revoke an earlier claim
+
+Every record is AIP-signed. Do not append a bare signature field and call the
+result BAP.
 
 ### Standard URNs
 ```typescript
@@ -87,59 +82,55 @@ Master Key
 
 ## Code Snippets
 
-### Derive Identity
+### Publish and Resolve Identity
 ```typescript
-import { PrivateKey } from '@bsv/sdk'
+import { createContext, publishIdentity, resolveBapId } from '@1sat/actions'
 
-const masterKey = PrivateKey.fromWif('L5EZ...')
-const memberKey = masterKey.deriveChild(
-  masterKey.toPublicKey(),
-  'bap:0'
-)
-const signingKey = memberKey.deriveChild(
-  memberKey.toPublicKey(),
-  '1-bap-identity'
-)
-const address = signingKey.toPublicKey().toAddress()
+const ctx = createContext(wallet, { services })
+const published = await publishIdentity.execute(ctx, {})
+if (published.error) throw new Error(published.error)
+
+console.log(published.bapId, published.txid)
+console.log(await resolveBapId(ctx))
 ```
 
 ### Create Attestation
 ```typescript
-const tx = createAttestationTransaction(
-  myIdentity,
-  theirIdentityKey,
-  'urn:bap:social:follow',
-  1,  // sequence
-  paymentUtxo,
-  paymentKey
-)
-await tx.broadcast()
+import { attest } from '@1sat/actions'
+import { Hash, Utils } from '@bsv/sdk'
+
+const urn = `urn:bap:id:${subjectBapId}:follow:${nonce}`
+const attestationHash = Utils.toHex(Hash.sha256(urn, 'utf8'))
+const result = await attest.execute(ctx, { attestationHash, counter: '0' })
+if (result.error) throw new Error(result.error)
 ```
 
 ### Query Profile
 ```typescript
-const response = await fetch(
-  `https://api.sigmaidentity.com/v1/profile/${address}`
-)
-const profile = await response.json()
+import { getProfile } from '@1sat/actions'
+
+const result = await getProfile.execute(ctx, {})
+if (result.error) throw new Error(result.error)
+console.log(result.bapId, result.profile)
 ```
 
 ## Important Constants
 
 ```typescript
 const BAP_PREFIX = '1BAPSuaPnfGnSBM3GLV9yhxUdYe4vGbdMT'
-const BAP_PROTOCOL_PREFIX = 424150  // "BAP" in ASCII
-const BAP_INVOICE = '1-bap-identity'
-const SIGNING_PATH = 'm/424150\'/0\'/0\''  // BIP32
+const BAP_PROTOCOL_ID = [1, 'sigma'] as const
+const ROOT_KEY_ID = 'identity-0'
+const FIRST_SIGNING_KEY_ID = 'identity-1'
+const AIP_PREFIX = '15PciHG22SNLQJXMoSUaWVi7WSqc7hCfva'
 ```
 
 ## Security Checklist
 
 Identity Creation:
-- [ ] Use strong random master key
-- [ ] Backup with bitcoin-backup
-- [ ] Test key derivation
-- [ ] Verify addresses match expected
+- [ ] Initialize and back up the BRC-100 wallet
+- [ ] Publish with `1sat identity create` or `publishIdentity`
+- [ ] Check `resolveBapId` after publication
+- [ ] Keep derived private keys inside the wallet
 
 Profile Management:
 - [ ] Set minimal attributes initially
@@ -154,21 +145,21 @@ Attestations:
 - [ ] Handle revocations properly
 
 Identity Rotation:
-- [ ] Backup new key before rotation
-- [ ] Sign with OLD key
-- [ ] Verify rotation transaction
-- [ ] Update all applications
+- [ ] Confirm wallet recovery before rotation
+- [ ] Let `rotateIdentity` sign with the outgoing sequence key
+- [ ] Verify the new ID record's AIP proof
+- [ ] Confirm the BAP ID did not change
 
 ## API Endpoints
 
 ### Sigma Identity API
 ```
-GET  /api/v1/profile/{address}
-POST /api/v1/identity/get
-GET  /api/v1/identity/search?q={query}
-POST /api/v1/identity/validByAddress
-GET  /api/v1/autofill?q={query}
-GET  /api/v1/subscribe/{topics}
+GET  /v1/profile/{address}
+POST /v1/identity/get
+GET  /v1/identity/search?q={query}
+POST /v1/identity/validByAddress
+GET  /v1/autofill?q={query}
+GET  /v1/subscribe/{topics}
 ```
 
 ## Resources

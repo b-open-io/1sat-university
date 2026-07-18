@@ -1,13 +1,16 @@
-# Lesson 10.2: Fungible Tokens (BSV20)
+# Lesson 10.2: Fungible Tokens (BSV20 and BSV21)
 
 ## What are Fungible Tokens?
 
-Fungible tokens are interchangeable digital assets where each unit has the same value. Like dollars or Bitcoin itself, one token is equivalent to any other token of the same type. BSV20 is the fungible token standard on Bitcoin SV, enabling currencies, points systems, and tradable assets.
+Fungible tokens are interchangeable digital assets where each unit has the
+same value. Both BSV20 and BSV21 are fungible protocols. BSV20 uses ticker
+identity and fair-mint rules; BSV21 uses the deployment outpoint as token ID
+and is the primary token path in `@1sat/actions` and the `1sat` CLI.
 
 ## Learning Objectives
 
 After this lesson, you will:
-- Understand BSV20 protocol structure in detail
+- Understand the different identity and supply models of BSV20 and BSV21
 - Deploy your own fungible tokens
 - Mint token supply according to protocol rules
 - Transfer tokens between addresses
@@ -97,46 +100,20 @@ BSV20 has exactly three operations:
 - Transfers create new token UTXOs
 - Change is handled like Bitcoin (remainder goes back)
 
-## Deploying Tokens with js-1sat-ord
+## Deploying BSV21 Tokens
 
 ### Basic Token Deployment
 
-```typescript
-import { deployBsv21Token } from 'js-1sat-ord'
-import { PrivateKey } from '@bsv/sdk'
-import { fetchPayUtxos } from 'js-1sat-ord'
+```bash
+bun add -g @1sat/cli
 
-// Setup keys and addresses
-const paymentPk = PrivateKey.fromWif('your-payment-wif')
-const paymentAddress = paymentPk.toAddress().toString()
-const tokenAddress = 'destination-address-for-tokens'
-
-// Fetch payment UTXOs
-const utxos = await fetchPayUtxos(paymentAddress)
-
-if (utxos.length === 0) {
-  throw new Error('No UTXOs available for payment')
-}
-
-// Deploy token
-const { tx, tokenId } = await deployBsv21Token({
-  symbol: "DURO",
-  decimals: 8,
-  utxos: [utxos[0]],
-  initialDistribution: {
-    address: tokenAddress,
-    tokens: 1000000  // Initial supply: 1,000,000 tokens
-  },
-  paymentPk,
-  destinationAddress: tokenAddress
-})
-
-// Broadcast
-const result = await tx.broadcast(oneSatBroadcaster())
-
-console.log('Token deployed!')
-console.log('Token ID:', tokenId)
-console.log('Transaction:', result.txid)
+# Fixed supply. JSON output includes txid and tokenId.
+1sat tokens deploy-mint \
+  --symbol DURO \
+  --amount 1000000 \
+  --decimals 8 \
+  --to <token-address> \
+  --json
 ```
 
 ### Token with Icon
@@ -168,7 +145,7 @@ const iconOutpoint = `${iconResult.txid}_0`
 await new Promise(resolve => setTimeout(resolve, 5000))
 
 // Deploy token with icon
-const { tx, tokenId } = await deployBsv21Token({
+const deploy = await deployBsv21Token({
   symbol: "DURO",
   decimals: 8,
   icon: iconOutpoint,  // Reference to icon inscription
@@ -180,72 +157,43 @@ const { tx, tokenId } = await deployBsv21Token({
   paymentPk,
   destinationAddress: tokenAddress
 })
+const deployBroadcast = await deploy.tx.broadcast(oneSatBroadcaster())
+const tokenId = `${deployBroadcast.txid}_0`
 
 console.log('Token with icon deployed:', tokenId)
 ```
 
-### Fair Launch Deployment
+### Authorized Minting Deployment
 
-For community tokens with no pre-mine:
+BSV21 does not become a public fair mint when `initialDistribution` is
+omitted. Use an authorization deployment when supply must be minted later:
 
-```typescript
-// Deploy without initial distribution
-const { tx, tokenId } = await deployBsv21Token({
-  symbol: "FAIR",
-  decimals: 0,
-  // No initialDistribution = fair launch
-  // Anyone can mint up to the limit
-  utxos: [paymentUtxo],
-  paymentPk,
-  destinationAddress: tokenAddress
-})
-
-// Note: For true fair launch, set parameters in the deployment
-// to allow public minting with limits
+```bash
+1sat tokens deploy-auth --symbol CREDITS --decimals 0 --json
 ```
+
+The result includes `tokenId` and `authOutpoint`. A later mint must spend and
+reissue that authorization UTXO, or explicitly end minting.
 
 ## Minting Token Supply
 
 ### Understanding Mint Mechanics
 
-BSV20 minting works differently than traditional smart contracts:
-
-```typescript
-// Deploy with mint limit
-const deployConfig = {
-  symbol: "MINT",
-  decimals: 0,
-  utxos: [paymentUtxo],
-  initialDistribution: {
-    address: tokenAddress,
-    tokens: 0  // Start with zero supply
-  },
-  paymentPk,
-  destinationAddress: tokenAddress,
-  // Minting parameters are in the deploy inscription
-  maxSupply: 21000000,
-  mintLimit: 1000
-}
-```
+The BSV21 authorization output is the mint capability. Whoever can spend it
+can mint, transfer the capability, or permanently end minting.
 
 ### Mint Transaction Example
 
-```typescript
-import { mintBsv20Token } from 'js-1sat-ord'
-
-// Mint tokens (if deploy allows public minting)
-const mintResult = await mintBsv20Token({
-  tokenId: "abc123_0",
-  amount: 1000,  // Must be ≤ mint limit
-  utxos: [paymentUtxo],
-  paymentPk,
-  destinationAddress: receiverAddress
-})
-
-console.log('Minted 1000 tokens:', mintResult.txid)
+```bash
+1sat tokens mint \
+  --token-id <deploy-txid>_0 \
+  --amount 1000 \
+  --to <receiver-address> \
+  --json
 ```
 
-**Important**: Not all tokens allow public minting. Check the token's deploy transaction for mint permissions.
+**Important**: Only an authorized deployment has a mint capability. A
+fixed-supply `deploy-mint` cannot create more supply later.
 
 ### Checking Mint Progress
 
@@ -266,21 +214,22 @@ console.log('Mint limit:', tokenInfo.lim)
 ### Basic Transfer
 
 ```typescript
-import { transferOrdToken, TokenType } from 'js-1sat-ord'
+import { transferOrdTokens, TokenType } from 'js-1sat-ord'
 import { fetchPayUtxos, fetchTokenUtxos } from 'js-1sat-ord'
 
 // Get payment and token UTXOs
 const paymentUtxos = await fetchPayUtxos(senderPayAddress)
 const tokenUtxos = await fetchTokenUtxos(
-  TokenType.BSV20,
+  TokenType.BSV21,
   tokenId,
   senderTokenAddress
 )
 
 // Transfer tokens
-const { tx } = await transferOrdToken({
-  protocol: TokenType.BSV20,
+const { tx } = await transferOrdTokens({
+  protocol: TokenType.BSV21,
   tokenID: tokenId,
+  decimals: 8,
   utxos: [paymentUtxos[0]],
   inputTokens: tokenUtxos.slice(0, 2), // Use 2 token UTXOs
   distributions: [{
@@ -300,9 +249,10 @@ console.log('Transferred 500 tokens:', result.txid)
 
 ```typescript
 // Send to multiple addresses
-const { tx } = await transferOrdToken({
-  protocol: TokenType.BSV20,
+const { tx } = await transferOrdTokens({
+  protocol: TokenType.BSV21,
   tokenID: tokenId,
+  decimals: 8,
   utxos: [paymentUtxo],
   inputTokens: tokenUtxos.slice(0, 5), // Use 5 UTXOs
   distributions: [
@@ -323,9 +273,10 @@ Token transfers automatically handle change:
 
 ```typescript
 // You have 1000 tokens, send 300
-const { tx } = await transferOrdToken({
-  protocol: TokenType.BSV20,
+const { tx } = await transferOrdTokens({
+  protocol: TokenType.BSV21,
   tokenID: tokenId,
+  decimals: 8,
   utxos: [paymentUtxo],
   inputTokens: tokenUtxos, // Contains 1000 total
   distributions: [{
@@ -355,7 +306,7 @@ const calculateBalance = async (
 ): Promise<number> => {
   // Fetch all token UTXOs for address
   const utxos = await fetchTokenUtxos(
-    TokenType.BSV20,
+    TokenType.BSV21,
     tokenId,
     address
   )
@@ -391,7 +342,7 @@ const listTokenUtxos = async (
   address: string
 ): Promise<TokenUtxo[]> => {
   const utxos = await fetchTokenUtxos(
-    TokenType.BSV20,
+    TokenType.BSV21,
     tokenId,
     address
   )
@@ -449,7 +400,7 @@ console.log(`Using ${utxosToUse.length} UTXOs for transfer`)
 ```typescript
 import {
   deployBsv21Token,
-  transferOrdToken,
+  transferOrdTokens,
   fetchPayUtxos,
   fetchTokenUtxos,
   oneSatBroadcaster,
@@ -470,7 +421,7 @@ const runTokenWorkflow = async () => {
   console.log('\n1. Deploying token...')
   const payUtxos = await fetchPayUtxos(paymentAddress)
 
-  const { tx: deployTx, tokenId } = await deployBsv21Token({
+  const deployment = await deployBsv21Token({
     symbol: "TEST",
     decimals: 8,
     utxos: [payUtxos[0]],
@@ -482,7 +433,8 @@ const runTokenWorkflow = async () => {
     destinationAddress: tokenAddress
   })
 
-  const deployResult = await deployTx.broadcast(oneSatBroadcaster())
+  const deployResult = await deployment.tx.broadcast(oneSatBroadcaster())
+  const tokenId = `${deployResult.txid}_0`
   console.log(` Token deployed: ${tokenId}`)
   console.log(`  TXID: ${deployResult.txid}`)
 
@@ -492,7 +444,7 @@ const runTokenWorkflow = async () => {
   // 3. Check Balance
   console.log('\n2. Checking balance...')
   const tokenUtxos = await fetchTokenUtxos(
-    TokenType.BSV20,
+    TokenType.BSV21,
     tokenId,
     tokenAddress
   )
@@ -508,9 +460,10 @@ const runTokenWorkflow = async () => {
   const recipientAddress = 'recipient-address-here'
   const payUtxos2 = await fetchPayUtxos(paymentAddress)
 
-  const { tx: transferTx } = await transferOrdToken({
-    protocol: TokenType.BSV20,
+  const { tx: transferTx } = await transferOrdTokens({
+    protocol: TokenType.BSV21,
     tokenID: tokenId,
+    decimals: 8,
     utxos: [payUtxos2[0]],
     inputTokens: [tokenUtxos[0]],
     distributions: [{
@@ -529,7 +482,7 @@ const runTokenWorkflow = async () => {
   await new Promise(resolve => setTimeout(resolve, 10000))
 
   const finalUtxos = await fetchTokenUtxos(
-    TokenType.BSV20,
+    TokenType.BSV21,
     tokenId,
     tokenAddress
   )
@@ -570,7 +523,7 @@ if (!suitableUtxo) {
 ```typescript
 const requiredAmount = 1000
 const availableUtxos = await fetchTokenUtxos(
-  TokenType.BSV20,
+  TokenType.BSV21,
   tokenId,
   address
 )
@@ -702,16 +655,17 @@ program.parse()
 
 ## What's Next?
 
-The next lesson covers BSV21 NFT standards, including collection management, metadata, and unique token properties.
+The next lesson covers NFTs as 1Sat Ordinal inscriptions, including MAP
+collection metadata and unique asset transfers.
 
-[→ Continue to Lesson 10.3: NFT Standards (BSV21)](./lesson-03-nft-standards.md)
+[→ Continue to Lesson 10.3: NFT Standards (1Sat Ordinals + MAP)](./lesson-03-nft-standards.md)
 
 ---
 
 ## Additional Resources
 
 - [js-1sat-ord Documentation](https://github.com/shruggr/js-1sat-ord) - Library docs
-- [BSV20 Specification](https://docs.1satordinals.com/bsv20) - Protocol spec
+- [`@1sat/actions`](https://www.npmjs.com/package/@1sat/actions) - Current token actions
 - [1Sat Ordinals API](https://ordinals.gorillapool.io/api/docs) - API reference
 - [GorillaPool APIs](https://gorilla.gorillapool.io/) - UTXO services
 

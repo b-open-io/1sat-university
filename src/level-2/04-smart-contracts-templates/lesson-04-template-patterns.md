@@ -539,126 +539,55 @@ const unilateralClose = channel.unlock([aliceKey], false)
 
 ## Protocol Templates
 
+```bash
+bun add @1sat/templates
+```
+
 ### AIP (Author Identity Protocol)
 
+AIP signs an OP_RETURN author's data. Its protocol identifier is
+`15PciHG22SNLQJXMoSUaWVi7WSqc7hCfva`, and its wire fields are ordered as
+`prefix, algorithm, address, compact signature, optional field indexes`.
+
 ```typescript
-class AIPTemplate extends BaseTemplate {
-  /**
-   * Creates AIP signature template
-   * @param identityKey - Identity private key
-   * @param algorithm - Signature algorithm (default: BITCOIN_ECDSA)
-   * @param address - Signing address
-   */
+import { AIP, AIP_PREFIX, PrivateKeySigner } from '@1sat/templates'
+import { LockingScript, PrivateKey } from '@bsv/sdk'
+
+class AIPTemplate {
   async createAIPSignature(
-    data: Buffer[],
-    identityKey: PrivateKey,
-    algorithm: string = 'BITCOIN_ECDSA',
-    address?: string
-  ): Promise<{
-    algorithm: string
-    address: string
-    signature: string
-    indexes: number[]
-  }> {
-    // Use identity address if not provided
-    const signingAddress = address || identityKey.toAddress()
-
-    // Concatenate all data fields
-    const dataToSign = Buffer.concat(data)
-
-    // Create signature
-    const signature = identityKey.sign(sha256(dataToSign))
-    const sigHex = signature.toDER()
-
-    // AIP uses specific indexes for signed fields
-    const indexes = data.map((_, i) => i)
-
-    return {
-      algorithm,
-      address: signingAddress,
-      signature: sigHex,
-      indexes
-    }
+    data: readonly Uint8Array[],
+    identityKey: PrivateKey
+  ): Promise<AIP> {
+    const message = data.flatMap(field => Array.from(field))
+    return AIP.sign(message, new PrivateKeySigner(identityKey))
   }
 
-  /**
-   * Builds AIP protocol output
-   */
   buildAIPOutput(
-    data: Buffer[],
-    signature: {
-      algorithm: string
-      address: string
-      signature: string
-      indexes: number[]
-    }
-  ): Script {
-    return new Script([
-      { op: OP.OP_FALSE },
-      { op: OP.OP_RETURN },
-      // AIP prefix
-      { op: Buffer.from('15PciHG22SNLQJXMoSUaWVi7WSqc7hCfva').length,
-        data: Array.from(Buffer.from('15PciHG22SNLQJXMoSUaWVi7WSqc7hCfva')) },
-      // Signature
-      { op: Buffer.from(signature.signature).length,
-        data: Array.from(Buffer.from(signature.signature)) },
-      // Algorithm
-      { op: Buffer.from(signature.algorithm).length,
-        data: Array.from(Buffer.from(signature.algorithm)) },
-      // Address
-      { op: Buffer.from(signature.address).length,
-        data: Array.from(Buffer.from(signature.address)) },
-      // Indexes
-      { op: Buffer.from(JSON.stringify(signature.indexes)).length,
-        data: Array.from(Buffer.from(JSON.stringify(signature.indexes))) }
-    ])
-  }
-
-  lock(): LockingScript {
-    throw new Error('AIP is OP_RETURN only, no locking script')
-  }
-
-  unlock(): any {
-    throw new Error('AIP outputs cannot be spent')
+    _data: readonly Uint8Array[],
+    signature: AIP
+  ): LockingScript {
+    return signature.lock()
   }
 }
+
+console.log(AIP_PREFIX) // 15PciHG22SNLQJXMoSUaWVi7WSqc7hCfva
 ```
 
 ### MAP (Magic Attribute Protocol)
 
 ```typescript
-class MAPTemplate extends BaseTemplate {
-  /**
-   * Creates MAP metadata output
-   * @param attributes - Key-value pairs for metadata
-   */
-  buildMAPOutput(attributes: Record<string, string>): Script {
-    const chunks: any[] = [
-      { op: OP.OP_FALSE },
-      { op: OP.OP_RETURN },
-      // MAP prefix
-      { op: 3, data: [0x31, 0x53, 0x45, 0x54] }, // "1SET"
-      // APP prefix (optional)
-      { op: 3, data: [0x61, 0x70, 0x70] }, // "app"
-      { op: Buffer.from('1sat-university').length,
-        data: Array.from(Buffer.from('1sat-university')) }
-    ]
+import { MAP, MAP_PREFIX } from '@1sat/templates'
+import { LockingScript } from '@bsv/sdk'
 
-    // Add each attribute as key-value pair
-    for (const [key, value] of Object.entries(attributes)) {
-      chunks.push(
-        { op: Buffer.from(key).length, data: Array.from(Buffer.from(key)) },
-        { op: Buffer.from(value).length, data: Array.from(Buffer.from(value)) }
-      )
-    }
-
-    return new Script(chunks)
+class MAPTemplate {
+  buildMAPOutput(attributes: Record<string, string>): LockingScript {
+    return MAP.set({ app: '1sat-university', ...attributes })
   }
 
   /**
    * Common MAP patterns
    */
-  buildPostMAP(content: string, type: string = 'post'): Script {
+  buildPostMAP(content: string, type: string = 'post'): LockingScript {
     return this.buildMAPOutput({
       type,
       content,
@@ -666,7 +595,7 @@ class MAPTemplate extends BaseTemplate {
     })
   }
 
-  buildFileMAP(fileName: string, fileType: string, fileSize: number): Script {
+  buildFileMAP(fileName: string, fileType: string, fileSize: number): LockingScript {
     return this.buildMAPOutput({
       type: 'file',
       name: fileName,
@@ -675,79 +604,36 @@ class MAPTemplate extends BaseTemplate {
     })
   }
 
-  lock(): LockingScript {
-    throw new Error('MAP is OP_RETURN only, no locking script')
-  }
-
-  unlock(): any {
-    throw new Error('MAP outputs cannot be spent')
-  }
 }
+
+console.log(MAP_PREFIX) // 1PuQa7K62MiKCtssSLKy1kh56WWU7MtUR5
 ```
 
 ### SIGMA Protocol
 
+SIGMA binds authorship to transaction inputs and output data. Its protocol identifier
+is the literal string `SIGMA`; it is not a Bitcoin address. `BSM` is commonly the
+algorithm field inside the SIGMA wire record, but SIGMA and Bitcoin Signed Message
+are not the same protocol.
+
 ```typescript
-class SIGMATemplate extends BaseTemplate {
-  /**
-   * Creates SIGMA signature for ordinals
-   * @param ordinalKey - Ordinal private key (for signing)
-   * @param data - Data to sign
-   */
-  async createSIGMASignature(
-    data: Buffer[],
-    ordinalKey: PrivateKey
-  ): Promise<{
-    address: string
-    signature: string
-    vin: number
-  }> {
-    const dataToSign = Buffer.concat(data)
-    const signature = ordinalKey.sign(sha256(dataToSign))
+import { Sigma, SigmaAlgorithm, SIGMA_PREFIX } from '@1sat/templates'
+import { PrivateKey, Transaction } from '@bsv/sdk'
 
-    return {
-      address: ordinalKey.toAddress(),
-      signature: signature.toDER(),
-      vin: 0  // Input index being signed
-    }
-  }
+const ordinalKey = PrivateKey.fromWif(process.env.ORDINAL_WIF!)
+const unsignedTx = Transaction.fromHex(unsignedTxHex)
 
-  /**
-   * Builds SIGMA protocol output (similar to AIP but for ordinals)
-   */
-  buildSIGMAOutput(
-    data: Buffer[],
-    signature: {
-      address: string
-      signature: string
-      vin: number
-    }
-  ): Script {
-    return new Script([
-      { op: OP.OP_FALSE },
-      { op: OP.OP_RETURN },
-      // SIGMA prefix (using ORD address)
-      { op: Buffer.from('1SIGMAXXXXXXXXXXXXXXXXXXXXXXXcm8x').length,
-        data: Array.from(Buffer.from('1SIGMAXXXXXXXXXXXXXXXXXXXXXXXcm8x')) },
-      // Signature
-      { op: Buffer.from(signature.signature).length,
-        data: Array.from(Buffer.from(signature.signature)) },
-      // Address
-      { op: Buffer.from(signature.address).length,
-        data: Array.from(Buffer.from(signature.address)) },
-      // VIN
-      { op: 1, data: [signature.vin] }
-    ])
-  }
+const { signedTx } = Sigma.signTransaction(unsignedTx, ordinalKey, {
+  targetVout: 0,
+  refVin: 0,
+  algorithm: SigmaAlgorithm.BSM
+})
 
-  lock(): LockingScript {
-    throw new Error('SIGMA is OP_RETURN only, no locking script')
-  }
+console.log(SIGMA_PREFIX) // SIGMA
+console.log(Sigma.verifyTransaction(signedTx, 0, 0)) // true
 
-  unlock(): any {
-    throw new Error('SIGMA outputs cannot be spent')
-  }
-}
+// Wire fields appended to the target output:
+// SIGMA BSM <address> <compact-signature> <vin>
 ```
 
 ## Combined Template: Signed Escrow

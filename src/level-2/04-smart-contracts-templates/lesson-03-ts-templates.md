@@ -112,40 +112,43 @@ const optimized = p2pkh.unlock(
 The PushDrop template combines data storage with payment:
 
 ```typescript
-import { PushDrop } from '@bsv/sdk'
+import { PushDrop, Utils } from '@bsv/sdk'
 
 // Create PushDrop template with wallet
 const pushDrop = new PushDrop(wallet, 'originator-id')
+const protocolID: [2, string] = [2, 'pushdrop-example']
+const keyID = 'message-123'
+const counterparty = 'self'
 
 // Data to embed
 const data = [
-  Buffer.from('Hello'),
-  Buffer.from('World'),
-  Buffer.from(JSON.stringify({ type: 'message', id: 123 }))
+  Utils.toArray('Hello', 'utf8'),
+  Utils.toArray('World', 'utf8'),
+  Utils.toArray(JSON.stringify({ type: 'message', id: 123 }), 'utf8')
 ]
 
 // Create locking script with embedded data
 const lockingScript = await pushDrop.lock(
   data,
-  'protocol-id',     // Protocol identifier
-  'key-id',          // Key identifier
-  'counterparty',    // Counterparty info
+  protocolID,        // [security level, protocol name]
+  keyID,             // Key identifier
+  counterparty,      // 'self', 'anyone', or a counterparty public key
   true,              // For self
   true,              // Include signatures
-  false              // Lock position after data
+  'after'            // Put the public-key lock after the data
 )
 
 // Create unlocker
 const unlocker = pushDrop.unlock(
-  'protocol-id',
-  'key-id',
-  'counterparty',
+  protocolID,
+  keyID,
+  counterparty,
   'all',             // Sign outputs
   false              // Not anyone-can-pay
 )
 
 // The resulting script structure:
-// <pubkey> OP_CHECKSIG <data1> <data2> <data3> <signature> OP_2DROP OP_DROP
+// <data1> <data2> <data3> <signature> OP_2DROP OP_2DROP <pubkey> OP_CHECKSIG
 ```
 
 ## Creating Custom Templates
@@ -383,7 +386,9 @@ const refundUnlockingScript = await refundUnlocker.sign(refundTx, 0)
 
 ### Combining Templates
 
-You can combine multiple templates for complex behaviors:
+You can combine multiple templates for complex behaviors. This is non-runnable
+composition pseudocode because the multisig helper methods are application-specific;
+the `PushDrop` calls use the real SDK argument order.
 
 ```typescript
 class MultiSigWithData implements ScriptTemplate {
@@ -394,13 +399,21 @@ class MultiSigWithData implements ScriptTemplate {
     this.pushDrop = new PushDrop(wallet, originator)
   }
   
-  lock(
+  async lock(
     requiredSigs: number,
     publicKeys: string[],
     data: Buffer[]
-  ): LockingScript {
+  ): Promise<LockingScript> {
     // First create data storage script
-    const dataScript = this.pushDrop.lock(data, ...params)
+    const dataScript = await this.pushDrop.lock(
+      data.map(field => Array.from(field)),
+      [2, 'multisig-with-data'],
+      'shared-record',
+      'self',
+      true,
+      true,
+      'after'
+    )
     
     // Then create multi-sig requirements
     const msScript = this.createMultiSigScript(requiredSigs, publicKeys)
@@ -411,8 +424,17 @@ class MultiSigWithData implements ScriptTemplate {
   
   unlock(
     privateKeys: PrivateKey[],
-    dataParams: any[]
+    protocolID: [2, string],
+    keyID: string,
+    counterparty: string
   ): ScriptTemplateUnlock {
+    const pushDropUnlocker = this.pushDrop.unlock(
+      protocolID,
+      keyID,
+      counterparty,
+      'all',
+      false
+    )
     // Implementation combining both unlock patterns
     return {
       sign: async (tx, inputIndex) => {
@@ -420,7 +442,7 @@ class MultiSigWithData implements ScriptTemplate {
         const msUnlock = await this.createMultiSigUnlock(tx, inputIndex, privateKeys)
         
         // Create data unlocking
-        const dataUnlock = await this.pushDrop.unlock(...dataParams).sign(tx, inputIndex)
+        const dataUnlock = await pushDropUnlocker.sign(tx, inputIndex)
         
         // Combine unlocking scripts
         return this.combineUnlockingScripts(msUnlock, dataUnlock)
@@ -428,7 +450,7 @@ class MultiSigWithData implements ScriptTemplate {
       
       estimateLength: async () => {
         const msLength = await this.estimateMultiSigLength(privateKeys.length)
-        const dataLength = await this.pushDrop.unlock(...dataParams).estimateLength()
+        const dataLength = await pushDropUnlocker.estimateLength()
         return msLength + dataLength
       }
     }

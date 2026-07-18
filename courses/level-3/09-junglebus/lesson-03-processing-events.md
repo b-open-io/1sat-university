@@ -20,6 +20,7 @@ After this lesson, you will:
 
 ```typescript
 import { Transaction } from '@bsv/sdk'
+import type { Transaction as JungleBusTransaction } from '@gorillapool/js-junglebus'
 
 interface ParsedTransaction {
   txid: string
@@ -34,21 +35,21 @@ interface ParsedTransaction {
 }
 
 function parseBasicInfo(data: JungleBusTransaction): ParsedTransaction {
-  const tx = Transaction.fromHex(data.transaction.r)
+  const tx = Transaction.fromHex(data.transaction)
 
   // Calculate total input (requires UTXO lookup in production)
   const totalOutput = tx.outputs.reduce((sum, out) => sum + out.satoshis, 0)
 
   return {
-    txid: data.transaction.h,
+    txid: data.id,
     blockHeight: data.block_height,
     inputs: tx.inputs.length,
     outputs: tx.outputs.length,
     totalInput: 0, // Would need UTXO database
     totalOutput,
     fee: 0, // totalInput - totalOutput
-    size: data.transaction.r.length / 2,
-    timestamp: data.timestamp
+    size: data.transaction.length / 2,
+    timestamp: data.block_time
   }
 }
 ```
@@ -58,7 +59,7 @@ function parseBasicInfo(data: JungleBusTransaction): ParsedTransaction {
 ```typescript
 class TransactionParser {
   parse(data: JungleBusTransaction) {
-    const tx = Transaction.fromHex(data.transaction.r)
+    const tx = Transaction.fromHex(data.transaction)
 
     return {
       basic: this.parseBasic(tx, data),
@@ -70,10 +71,10 @@ class TransactionParser {
 
   private parseBasic(tx: Transaction, data: JungleBusTransaction) {
     return {
-      txid: data.transaction.h,
+      txid: data.id,
       blockHeight: data.block_height,
-      size: data.transaction.r.length / 2,
-      timestamp: data.timestamp
+      size: data.transaction.length / 2,
+      timestamp: data.block_time
     }
   }
 
@@ -227,7 +228,7 @@ function parseMapProtocol(script: Script): MapData | null {
 // Usage
 source.onmessage = (event) => {
   const data = JSON.parse(event.data)
-  const tx = Transaction.fromHex(data.transaction.r)
+  const tx = Transaction.fromHex(data.transaction)
 
   for (const output of tx.outputs) {
     if (!output.script) continue
@@ -278,14 +279,14 @@ function parseBProtocol(script: Script): BProtocolData | null {
 // Save file from blockchain
 source.onmessage = (event) => {
   const data = JSON.parse(event.data)
-  const tx = Transaction.fromHex(data.transaction.r)
+  const tx = Transaction.fromHex(data.transaction)
 
   for (const output of tx.outputs) {
     if (!output.script) continue
 
     const bData = parseBProtocol(output.script)
     if (bData) {
-      const filename = bData.filename || `${data.transaction.h}.${getExtension(bData.mediaType)}`
+      const filename = bData.filename || `${data.id}.${getExtension(bData.mediaType)}`
       console.log(`Found file: ${filename} (${bData.mediaType})`)
 
       // Save to disk
@@ -407,12 +408,12 @@ function isOrdinalTransfer(output: any): boolean {
 
 source.onmessage = (event) => {
   const data = JSON.parse(event.data)
-  const tx = Transaction.fromHex(data.transaction.r)
+  const tx = Transaction.fromHex(data.transaction)
 
   for (const output of tx.outputs) {
     if (isOrdinalTransfer(output)) {
       console.log('Ordinal transfer detected:', {
-        txid: data.transaction.h,
+        txid: data.id,
         address: output.script?.toAddress()
       })
     }
@@ -467,7 +468,7 @@ const tokenBalances = new Map<string, Map<string, bigint>>()
 
 source.onmessage = (event) => {
   const data = JSON.parse(event.data)
-  const tx = Transaction.fromHex(data.transaction.r)
+  const tx = Transaction.fromHex(data.transaction)
 
   for (const [index, output] of tx.outputs.entries()) {
     if (!output.script) continue
@@ -510,7 +511,7 @@ class UtxoTracker {
   private utxos = new Map<string, Utxo>()
 
   processTransaction(data: JungleBusTransaction) {
-    const tx = Transaction.fromHex(data.transaction.r)
+    const tx = Transaction.fromHex(data.transaction)
 
     // Mark inputs as spent
     for (const input of tx.inputs) {
@@ -527,10 +528,10 @@ class UtxoTracker {
       const address = output.script?.toAddress()
       if (!address) continue
 
-      const key = `${data.transaction.h}_${index}`
+      const key = `${data.id}_${index}`
 
       this.utxos.set(key, {
-        txid: data.transaction.h,
+        txid: data.id,
         vout: index,
         address,
         satoshis: output.satoshis,
@@ -637,7 +638,7 @@ class BatchProcessor {
 
   private async processOne(data: JungleBusTransaction) {
     // Your processing logic
-    const tx = Transaction.fromHex(data.transaction.r)
+    const tx = Transaction.fromHex(data.transaction)
     // ...
   }
 }
@@ -691,10 +692,10 @@ class CachingParser {
 ```typescript
 function safeParse(data: JungleBusTransaction): any {
   try {
-    const tx = Transaction.fromHex(data.transaction.r)
+    const tx = Transaction.fromHex(data.transaction)
     return { success: true, tx }
   } catch (error) {
-    console.error(`Failed to parse transaction ${data.transaction.h}:`, error)
+    console.error(`Failed to parse transaction ${data.id}:`, error)
     return { success: false, error }
   }
 }
@@ -755,5 +756,5 @@ Measure parsing performance and optimize for 1000+ tx/s throughput.
 
 - [@bsv/sdk Script Documentation](https://docs.bsvblockchain.org/)
 - [BMAP Specification](https://bmap.app/)
-- [1Sat Ordinals Documentation](https://docs.1satordinals.com/)
-- [BSV21 Token Standard](https://docs.1satordinals.com/bsv21)
+- [1Sat Ordinals](https://1satordinals.com/)
+- [`@1sat/actions`](https://www.npmjs.com/package/@1sat/actions) - Current BSV21 token implementation

@@ -270,36 +270,16 @@ const autocomplete = async (query: string) => {
 ### Decoding OP_RETURN from Hex
 
 ```typescript
-import { Transaction, Script } from '@bsv/sdk'
+import { Transaction } from '@bsv/sdk'
+import { BitCom } from '@1sat/templates'
 
 const parseOpReturnFromHex = (txHex: string) => {
   const tx = Transaction.fromHex(txHex)
   const results = []
 
   for (const output of tx.outputs) {
-    const script = output.script
-
-    if (!script) continue
-
-    const chunks = script.chunks
-
-    // Check for OP_FALSE OP_RETURN
-    if (chunks.length < 2) continue
-    if (chunks[0].opCodeNum !== Script.OpCode.OP_FALSE) continue
-    if (chunks[1].opCodeNum !== Script.OpCode.OP_RETURN) continue
-
-    // Parse data chunks
-    const dataChunks = chunks.slice(2).map(chunk => {
-      if (!chunk.buf) return null
-
-      return {
-        hex: chunk.buf.toString('hex'),
-        utf8: chunk.buf.toString('utf8'),
-        buffer: chunk.buf
-      }
-    }).filter(Boolean)
-
-    results.push(dataChunks)
+    const bitcom = BitCom.decode(output.lockingScript)
+    if (bitcom) results.push(bitcom)
   }
 
   return results
@@ -314,6 +294,8 @@ console.log('OP_RETURN data:', opReturnData)
 ### Parsing BMAP Protocols
 
 ```typescript
+import { AIP, B, BitCom, MAP } from '@1sat/templates'
+
 interface ParsedBMAP {
   B?: {
     content: Buffer
@@ -336,80 +318,34 @@ const parseBMAPFromTxid = async (txid: string): Promise<ParsedBMAP[]> => {
   // 2. Parse to Transaction object
   const tx = Transaction.fromHex(txHex)
 
-  const results: ParsedBMAP[] = []
+  return tx.outputs.flatMap(({ lockingScript }) => {
+    const bitcom = BitCom.decode(lockingScript)
+    if (!bitcom) return []
 
-  // 3. Find OP_RETURN outputs
-  for (const output of tx.outputs) {
-    const script = output.script
-    if (!script) continue
+    const b = B.decode(lockingScript)
+    const map = MAP.decode(lockingScript)
+    const aip = AIP.decode(bitcom)[0]
+    const parsed: ParsedBMAP = {}
 
-    const chunks = script.chunks
-
-    if (chunks.length < 2) continue
-    if (chunks[0].opCodeNum !== Script.OpCode.OP_FALSE) continue
-    if (chunks[1].opCodeNum !== Script.OpCode.OP_RETURN) continue
-
-    // 4. Split by pipe separators
-    const dataChunks = chunks.slice(2)
-    const protocols: Buffer[][] = []
-    let current: Buffer[] = []
-
-    for (const chunk of dataChunks) {
-      if (chunk.buf && chunk.buf.toString('utf8') === '|') {
-        if (current.length > 0) {
-          protocols.push(current)
-          current = []
-        }
-      } else if (chunk.buf) {
-        current.push(chunk.buf)
+    if (b) {
+      parsed.B = {
+        content: Buffer.from(b.data),
+        mediaType: b.mediaType,
+        encoding: b.encoding,
+        filename: b.filename
       }
     }
-    if (current.length > 0) {
-      protocols.push(current)
-    }
-
-    // 5. Parse each protocol
-    const bmapData: ParsedBMAP = {}
-
-    for (const protocol of protocols) {
-      const prefix = protocol[0]?.toString('utf8')
-
-      // B:// Protocol
-      if (prefix === '19HxigV4QyBv3tHpQVcUEQyq1pzZVdoAut') {
-        bmapData.B = {
-          content: protocol[1],
-          mediaType: protocol[2]?.toString('utf8') || '',
-          encoding: protocol[3]?.toString('utf8'),
-          filename: protocol[4]?.toString('utf8')
-        }
-      }
-
-      // MAP Protocol
-      if (prefix === '1PuQa7K62MiKCtssSLKy1kh56WWU7MtUR5') {
-        bmapData.MAP = {}
-        for (let i = 2; i < protocol.length; i += 2) {
-          const key = protocol[i]?.toString('utf8')
-          const value = protocol[i + 1]?.toString('utf8')
-          if (key && value) {
-            bmapData.MAP[key] = value
-          }
-        }
-      }
-
-      // AIP Protocol
-      if (prefix === '15PciHG22SNLQJXMoSUaWVi7WSqc7hCfva') {
-        bmapData.AIP = {
-          algorithm: protocol[1]?.toString('utf8') || '',
-          address: protocol[2]?.toString('utf8') || '',
-          signature: protocol[3]?.toString('base64') || ''
-        }
+    if (map) parsed.MAP = map.data
+    if (aip) {
+      parsed.AIP = {
+        algorithm: aip.data.algorithm,
+        address: aip.data.address,
+        signature: Buffer.from(aip.data.signature).toString('base64')
       }
     }
 
-    results.push(bmapData)
-  }
-
-  return results
+    return [parsed]
+  })
 }
 
 // Usage

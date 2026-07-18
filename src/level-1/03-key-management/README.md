@@ -126,7 +126,7 @@ Build a secure wallet management application that:
 - [BIP39: Mnemonic Code for Generating Keys](https://github.com/bitcoin/bips/blob/master/bip-0039.mediawiki)
 - [BIP44: Multi-Account Hierarchy](https://github.com/bitcoin/bips/blob/master/bip-0044.mediawiki)
 - [@bsv/sdk Documentation](https://github.com/bitcoin-sv/ts-sdk)
-- [bitcoin-backup Documentation](https://github.com/bitcoin-sv/bitcoin-backup)
+- [bitcoin-backup Documentation](https://github.com/rohenaz/bitcoin-backup)
 
 ### Recommended Videos
 - "Understanding Bitcoin Keys" - BSV Academy

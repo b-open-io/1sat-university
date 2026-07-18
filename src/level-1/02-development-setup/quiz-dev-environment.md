@@ -159,19 +159,20 @@ The @bsv/sdk uses `toAddress()` method to derive a BSV address from a public key
 ---
 
 ### Question 9
-**What is the standard transaction fee rate for BSV?**
+**Which unit does `SatoshisPerKilobyte` use for transaction fees?**
 
-- a) 1 satoshi per byte
-- b) 10 satoshis per byte
-- c) 50 satoshis per byte
-- d) 100 satoshis per byte
+- a) BSV per input
+- b) Satoshis per output
+- c) Satoshis per kilobyte
+- d) US dollars per transaction
 
 <details>
 <summary>Show Answer</summary>
 
-**Answer: c) 50 satoshis per byte**
+**Answer: c) Satoshis per kilobyte**
 
-The standard fee rate for BSV transactions is 50 satoshis per byte, making it very affordable.
+The SDK fee model accepts a rate in satoshis per 1,000 bytes. Applications
+should obtain an accepted rate from their wallet, broadcaster, or miner.
 </details>
 
 ---
@@ -431,4 +432,3 @@ Try these exercises to reinforce your knowledge:
 3. **Create a transaction** and inspect it with debugging tools
 4. **Read the @bsv/sdk llms.txt** file thoroughly
 5. **Configure VS Code** with all recommended extensions
-

@@ -31,7 +31,7 @@ After this lesson, you will:
 ### Full Production Architecture
 
 ```
-[JungleBus SSE]
+[JungleBus client]
       ↓
 [Event Buffer/Queue]
       ↓
@@ -283,17 +283,24 @@ export const db = new Database()
 ### Main Indexer Class
 
 ```typescript
-import { EventSource } from 'eventsource'
+import {
+  JungleBusClient,
+  type JungleBusSubscription,
+  type Transaction as JungleBusTransaction
+} from '@gorillapool/js-junglebus'
 import { Transaction } from '@bsv/sdk'
 
 interface IndexerConfig {
-  startBlock?: number
-  addresses?: string[]
-  protocols?: string[]
+  subscriptionId: string
+  startBlock: number
 }
 
 class BsvIndexer {
-  private source: EventSource | null = null
+  private client = new JungleBusClient('junglebus.gorillapool.io', {
+    protocol: 'protobuf',
+    useSSL: true
+  })
+  private subscription: JungleBusSubscription | null = null
   private parser: TransactionParser
   private config: IndexerConfig
   private isRunning = false
@@ -307,47 +314,16 @@ class BsvIndexer {
   async start() {
     this.isRunning = true
 
-    const url = this.buildSubscriptionUrl()
-    console.log('Subscribing to:', url)
-
-    this.source = new EventSource(url)
-
-    this.source.onopen = () => {
-      console.log('Indexer connected')
-    }
-
-    this.source.onmessage = async (event) => {
-      try {
-        const data = JSON.parse(event.data)
-        await this.processTransaction(data)
-      } catch (error) {
-        console.error('Error processing transaction:', error)
-      }
-    }
-
-    this.source.onerror = (error) => {
-      console.error('JungleBus error:', error)
-      // Auto-reconnects
-    }
+    this.subscription = await this.client.Subscribe(
+      this.config.subscriptionId,
+      this.config.startBlock,
+      (data) => void this.processTransaction(data),
+      (status) => console.log(status.status, status.block),
+      (error) => console.error('JungleBus error:', error)
+    )
 
     // Stats logging
     setInterval(() => this.logStats(), 10000)
-  }
-
-  private buildSubscriptionUrl(): string {
-    let url = 'https://junglebus.gorillapool.io/v1/subscribe'
-
-    if (this.config.addresses && this.config.addresses.length > 0) {
-      url += `/address/${this.config.addresses[0]}`
-    } else {
-      url += '/mempool'
-    }
-
-    if (this.config.startBlock) {
-      url += `?from=${this.config.startBlock}`
-    }
-
-    return url
   }
 
   private async processTransaction(data: JungleBusTransaction) {
@@ -357,22 +333,22 @@ class BsvIndexer {
 
     // Save to database
     await db.saveTransaction({
-      txid: data.transaction.h,
+      txid: data.id,
       blockHeight: data.block_height,
       blockHash: data.block_hash,
       blockTime: data.block_time ? new Date(data.block_time * 1000) : null,
-      size: data.transaction.r.length / 2,
+      size: data.transaction.length / 2,
       inputs: parsed.inputs,
       outputs: parsed.outputs,
       totalOutput: parsed.totalOutput,
-      rawHex: data.transaction.r
+      rawHex: data.transaction
     })
 
     // Process protocols
     if (parsed.protocols.includes('MAP')) {
       const mapData = parseMapProtocol(parsed.tx)
       if (mapData) {
-        await db.saveBmapData(data.transaction.h, 'MAP', mapData)
+        await db.saveBmapData(data.id, 'MAP', mapData)
       }
     }
 
@@ -380,7 +356,7 @@ class BsvIndexer {
       for (const [vout, output] of parsed.tx.outputs.entries()) {
         const inscription = parseOrdinalInscription(output.script!)
         if (inscription) {
-          await db.saveInscription(data.transaction.h, vout, {
+          await db.saveInscription(data.id, vout, {
             ...inscription,
             owner: output.script?.toAddress()
           })
@@ -402,15 +378,16 @@ class BsvIndexer {
 
   stop() {
     this.isRunning = false
-    this.source?.close()
+    this.subscription?.UnSubscribe()
+    this.subscription = null
     console.log('Indexer stopped')
   }
 }
 
 // Usage
 const indexer = new BsvIndexer({
+  subscriptionId: process.env.JUNGLEBUS_SUBSCRIPTION_ID!,
   startBlock: 800000,
-  protocols: ['MAP', 'ORDINAL']
 })
 
 await indexer.start()

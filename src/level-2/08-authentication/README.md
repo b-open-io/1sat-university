@@ -4,7 +4,7 @@
 
 ## Learning Objectives
 
-- Understand Bitcoin-based authentication using message signing (BSM and BRC-77)
+- Understand BSM, BRC-77, AIP, and SIGMA without conflating them
 - Implement secure session management with refresh tokens
 - Integrate Bitcoin authentication with OAuth flows
 - Build multi-device authentication systems with key synchronization
@@ -28,7 +28,8 @@
 - BRC-77 modern signing standard
 - Using bitcoin-auth library for token generation
 - Server-side signature verification
-- Comparing BSM vs BRC-77 authentication schemes
+- Comparing BSM, BRC-77, AIP, and SIGMA
+- Generating BRC-77 tokens with a BRC-100 wallet via `@1sat/actions`
 
 ### Lesson 8.2: Session Management
 [→ Start Lesson](./lesson-02-session-management.md)
@@ -127,7 +128,7 @@ Build a complete authenticated web application featuring:
 - Production-grade security
 
 **Estimated Time:** 8-10 hours
-**Technologies:** Next.js/Hono, bitcoin-auth, @bsv/sdk
+**Technologies:** Next.js/Hono, `bitcoin-auth`, `@1sat/actions`, `@bsv/sdk`
 
 ## Additional Resources
 
@@ -189,13 +190,15 @@ Build a complete authenticated web application featuring:
 
 ### Technical Concepts
 - **Message Signing**: How Bitcoin signatures authenticate users
-- **Token Schemes**: BSM vs BRC-77 authentication formats
+- **Token Schemes**: BSM and BRC-77 request-authentication formats
+- **On-chain Authorship**: AIP and SIGMA solve different transaction-proof problems
 - **Session Management**: Secure token storage and rotation
 - **OAuth Flows**: Integration with existing auth systems
 - **Security Headers**: Protection against common attacks
 
 ### Practical Skills
 - Generating authentication tokens with bitcoin-auth
+- Generating wallet-backed BRC-77 tokens with `@1sat/actions`
 - Verifying signatures server-side
 - Implementing session refresh logic
 - Configuring CORS and rate limiting
@@ -217,6 +220,17 @@ After completing this module, you can move on to:
 
 ---
 
-**Tip:** Start with BRC-77 for new projects. It's the modern standard and uses the same SignedMessage.sign() method as other BSV protocols.
+## Four Signing Layers
+
+| Mechanism | What it proves | Where it appears | Do not confuse it with |
+|---|---|---|---|
+| BSM | Control of a key over arbitrary message bytes | Compact Bitcoin Signed Message signatures; `signBsm` | An HTTP token envelope or transaction authorship protocol |
+| BRC-77 | Authorship of a request-bound payload | HTTP auth tokens binding path, timestamp, and body hash | AIP or SIGMA on-chain suffixes |
+| AIP | Author identity for preceding BitCom/OP_RETURN fields | `15Pci...` suffix with algorithm, address, signature | SIGMA; it does not bind authorship to a transaction input |
+| SIGMA | Script authorship bound to transaction input context | `SIGMA BSM <address> <signature> <vin>` | Plain BSM; `BSM` is the algorithm inside the SIGMA protocol |
+
+Choose the mechanism from the proof you need. BRC-77 is the primary request
+authentication path in this module; AIP and SIGMA are included so their names
+and signatures are never treated as interchangeable.
 
 **Goal:** By the end of this module, you should be able to implement production-ready Bitcoin authentication for any web application, understanding both the cryptographic foundations and practical security considerations.

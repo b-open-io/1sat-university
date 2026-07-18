@@ -311,56 +311,57 @@ function getCacheTTL(dataType: keyof typeof cacheTTLs): number {
 ### Event-Based Invalidation
 
 ```typescript
-import { EventSource } from 'eventsource'
+import {
+  JungleBusClient,
+  type JungleBusSubscription,
+  type Transaction as JungleBusTransaction
+} from '@gorillapool/js-junglebus'
+import { Transaction } from '@bsv/sdk'
 
 // Subscribe to blockchain events for cache invalidation
 class CacheInvalidator {
   private redis: Redis
-  private eventSource: EventSource | null = null
+  private jungleBus = new JungleBusClient('junglebus.gorillapool.io', {
+    protocol: 'protobuf',
+    useSSL: true
+  })
+  private subscription: JungleBusSubscription | null = null
 
   constructor(redis: Redis) {
     this.redis = redis
   }
 
-  start() {
-    // Subscribe to JungleBus for new blocks
-    this.eventSource = new EventSource(
-      'https://junglebus.gorillapool.io/v1/subscribe/block'
-    )
+  async start() {
+    const subscriptionId = process.env.JUNGLEBUS_SUBSCRIPTION_ID
+    if (!subscriptionId) throw new Error('JUNGLEBUS_SUBSCRIPTION_ID is required')
 
-    this.eventSource.onmessage = async (event) => {
-      const block = JSON.parse(event.data)
-      await this.handleNewBlock(block)
-    }
+    const tip = await fetch(
+      'https://junglebus.gorillapool.io/v1/block_header/tip'
+    ).then((response) => response.json() as Promise<{ height: number }>)
+
+    this.subscription = await this.jungleBus.Subscribe(
+      subscriptionId,
+      tip.height,
+      (event) => void this.handleTransaction(event),
+      undefined,
+      (error) => console.error('JungleBus error:', error)
+    )
   }
 
-  private async handleNewBlock(block: BlockEvent) {
-    console.log(`New block ${block.height}, invalidating caches...`)
+  private async handleTransaction(event: JungleBusTransaction) {
+    const tx = Transaction.fromHex(event.transaction)
+    console.log(`Transaction ${event.id} mined at ${event.block_height}`)
 
-    // Invalidate balance caches for all affected addresses
-    for (const txid of block.transactions) {
-      const tx = await this.getTransaction(txid)
-
-      for (const output of tx.outputs) {
-        if (output.address) {
-          await this.invalidateAddressCache(output.address)
-        }
-      }
-
-      for (const input of tx.inputs) {
-        const prevTx = await this.getTransaction(input.txid)
-        const address = prevTx.outputs[input.vout]?.address
-        if (address) {
-          await this.invalidateAddressCache(address)
-        }
-      }
+    for (const output of tx.outputs) {
+      const address = output.lockingScript.toAddress()
+      if (address) await this.invalidateAddressCache(address)
     }
 
     // Invalidate mempool cache
     await this.redis.del('mempool:*')
 
     // Update block height cache
-    await this.redis.set('chain:height', block.height)
+    await this.redis.set('chain:height', event.block_height)
   }
 
   private async invalidateAddressCache(address: string) {
@@ -372,7 +373,8 @@ class CacheInvalidator {
   }
 
   stop() {
-    this.eventSource?.close()
+    this.subscription?.UnSubscribe()
+    this.subscription = null
   }
 }
 ```

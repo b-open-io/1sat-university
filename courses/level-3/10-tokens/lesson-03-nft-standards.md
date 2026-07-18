@@ -1,87 +1,56 @@
-# Lesson 10.3: NFT Standards (BSV21)
+# Lesson 10.3: NFT Standards (1Sat Ordinals + MAP)
 
 ## What are NFTs on Bitcoin?
 
-Non-Fungible Tokens (NFTs) are unique digital assets where each token has distinct properties and value. BSV21 is the NFT standard on Bitcoin SV, providing native collection support, rich metadata, and media inscriptions. Unlike fungible tokens, each NFT is one-of-a-kind and tracked as a single 1-satoshi UTXO.
+Non-Fungible Tokens (NFTs) are unique digital assets where each token has
+distinct properties and value. On 1Sat, an NFT is an ordinal inscription held
+in a 1-satoshi UTXO. MAP metadata with `subType: "collection"` and
+`subType: "collectionItem"` links collection parents and items. BSV21 is a
+separate fungible token protocol.
 
 ## Learning Objectives
 
 After this lesson, you will:
-- Understand BSV21 protocol structure and features
+- Understand the ordinal inscription and MAP collection model
 - Create NFT collections with metadata
 - Mint individual NFTs with images and attributes
 - Manage collection metadata and provenance
 - Implement royalties and ownership tracking
 - Build NFT galleries and explorers
 
-## BSV21 Protocol Structure
+## Ordinal Collection Structure
 
 ### Collection Deployment
 
-Every BSV21 NFT belongs to a collection. Create the collection first:
+An NFT may stand alone. To group NFTs, create a collection parent inscription
+and link each item to its origin outpoint with MAP metadata:
 
-```typescript
-import { createOrdinals } from 'js-1sat-ord'
-
-const collectionMetadata = {
-  p: "bsv-21",
-  op: "deploy",
-  name: "BSV Punks",
-  symbol: "BSVPUNK",
-  description: "10,000 unique punks on Bitcoin SV",
-  decimals: 0,
-  supply: 10000,  // Optional max supply
-  royalties: {
-    creator: "1CreatorAddress...",
-    percentage: 5  // 5% royalty
-  }
-}
-
-const { tx: collectionTx } = await createOrdinals({
-  utxos: [paymentUtxo],
-  destinations: [{
-    address: collectionAddress,
-    inscription: {
-      dataB64: Buffer.from(
-        JSON.stringify(collectionMetadata)
-      ).toString('base64'),
-      contentType: 'application/json'
-    }
-  }],
-  paymentPk
-})
-
-const collectionResult = await collectionTx.broadcast(oneSatBroadcaster())
-const collectionId = `${collectionResult.txid}_0`
-
-console.log('Collection created:', collectionId)
+```bash
+1sat action mintCollection '{
+  "base64Content":"<base64-encoded-collection-art>",
+  "contentType":"image/png",
+  "name":"BSV Punks",
+  "description":"10,000 unique punks on Bitcoin SV",
+  "quantity":10000,
+  "traits":{},
+  "rarityLabels":[]
+}'
 ```
 
 ### NFT Minting Structure
 
-After creating a collection, mint NFTs within it:
+After creating a collection, the action returns its origin outpoint as
+`collectionId`. Mint an ordinal item that references it:
 
-```typescript
-const nftMetadata = {
-  p: "bsv-21",
-  op: "mint",
-  collectionId: collectionId,
-  name: "BSV Punk #1234",
-  description: "A rare punk with laser eyes",
-  traits: {
-    background: "blue",
-    skin: "alien",
-    eyes: "laser",
-    hat: "beanie",
-    rarity_score: 98.5
-  },
-  attributes: [
-    { trait_type: "Background", value: "Blue" },
-    { trait_type: "Skin", value: "Alien" },
-    { trait_type: "Eyes", value: "Laser" },
-    { trait_type: "Hat", value: "Beanie" }
-  ]
-}
+```bash
+1sat action mintCollectionItem '{
+  "base64Content":"<base64-encoded-item-art>",
+  "contentType":"image/png",
+  "name":"BSV Punk #1234",
+  "collectionId":"<collection-txid>_0",
+  "mintNumber":1234,
+  "traits":[{"name":"Eyes","value":"Laser"}]
+}'
 ```
 
 ## Creating NFT Collections
@@ -103,12 +72,16 @@ const createNFTCollection = async (
   const utxos = await fetchPayUtxos(paymentAddress)
 
   const collectionData = {
-    p: "bsv-21",
-    op: "deploy",
+    app: "1sat-university",
+    type: "ord",
     name,
-    symbol,
-    description,
-    decimals: 0
+    subType: "collection",
+    subTypeData: {
+      description,
+      quantity: 10000,
+      rarityLabels: [],
+      traits: {}
+    }
   }
 
   const { tx } = await createOrdinals({
@@ -122,6 +95,7 @@ const createNFTCollection = async (
         contentType: 'application/json'
       }
     }],
+    metaData: collectionData,
     paymentPk
   })
 
@@ -214,14 +188,17 @@ const createCollectionWithMedia = async (
 
   // Create collection with media references
   const collectionData = {
-    p: "bsv-21",
-    op: "deploy",
+    app: "1sat-university",
+    type: "ord",
     name: metadata.name,
-    symbol: metadata.symbol,
-    description: metadata.description,
-    decimals: 0,
-    banner: bannerOutpoint,
-    icon: iconOutpoint
+    subType: "collection",
+    subTypeData: {
+      description: metadata.description,
+      quantity: 10000,
+      rarityLabels: [],
+      traits: {}
+    },
+    previewUrl: iconOutpoint ? `https://ordfs.network/${iconOutpoint}` : undefined
   }
 
   const freshUtxos2 = await fetchPayUtxos(paymentAddress)
@@ -237,6 +214,7 @@ const createCollectionWithMedia = async (
         contentType: 'application/json'
       }
     }],
+    metaData: collectionData,
     paymentPk
   })
 
@@ -295,13 +273,23 @@ const mintNFT = async (
 
   // 2. Create NFT metadata referencing image
   const nftMetadata = {
-    p: "bsv-21",
-    op: "mint",
-    collectionId,
+    app: "1sat-university",
+    type: "ord",
     name: nftData.name,
-    description: nftData.description,
-    image: imageOutpoint,
-    attributes: nftData.attributes
+    subType: "collectionItem",
+    subTypeData: {
+      collectionId,
+      traits: nftData.attributes.map((attribute) => ({
+        name: attribute.trait_type,
+        value: String(attribute.value)
+      })),
+      attachments: [{
+        name: "image",
+        description: nftData.description,
+        "content-type": "image/png",
+        url: `https://ordfs.network/${imageOutpoint}`
+      }]
+    }
   }
 
   const freshUtxos = await fetchPayUtxos(paymentAddress)
@@ -317,6 +305,7 @@ const mintNFT = async (
         contentType: 'application/json'
       }
     }],
+    metaData: nftMetadata,
     paymentPk
   })
 
@@ -436,13 +425,12 @@ const batchResults = await batchMintNFTs(
 
 ### OpenSea/Standard Format
 
-For maximum compatibility, use this metadata structure:
+Applications may also inscribe JSON display metadata. This does not replace the
+MAP `collectionItem` record used by 1Sat indexers:
 
 ```typescript
 interface NFTMetadata {
-  // Required BSV21 fields
-  p: "bsv-21"
-  op: "mint"
+  // Application-level collection reference; mirror it in MAP subTypeData.
   collectionId: string
 
   // Standard NFT metadata
@@ -463,7 +451,7 @@ interface NFTMetadata {
   animation_url?: string  // For videos, audio, 3D models
   youtube_url?: string
 
-  // BSV21 specific
+  // Optional application fields
   creator?: string  // Creator address
   royalty_percentage?: number
   edition?: number  // Edition number (e.g., 1 of 100)
@@ -475,8 +463,6 @@ interface NFTMetadata {
 
 ```typescript
 const gamingNFT: NFTMetadata = {
-  p: "bsv-21",
-  op: "mint",
   collectionId: "collection_id_here",
   name: "Legendary Sword of Power",
   description: "A mythical sword with +50 attack damage",
@@ -522,8 +508,6 @@ const gamingNFT: NFTMetadata = {
 
 ```typescript
 const generativeArtNFT: NFTMetadata = {
-  p: "bsv-21",
-  op: "mint",
   collectionId: collectionId,
   name: "Genesis #4729",
   description: "Algorithmically generated unique artwork",
@@ -627,7 +611,8 @@ console.log(`Total Volume: ${stats.totalVolume} satoshis`)
 
 ### Implementing Royalties
 
-Royalties in BSV21 are enforced at the marketplace level:
+Ordinal collection royalties are MAP metadata. A marketplace must choose to
+honor them; the Bitcoin script does not automatically enforce a resale royalty:
 
 ```typescript
 interface RoyaltyInfo {
@@ -636,16 +621,21 @@ interface RoyaltyInfo {
 }
 
 const collectionWithRoyalties = {
-  p: "bsv-21",
-  op: "deploy",
+  app: "1sat-university",
+  type: "ord",
   name: "Artist Collection",
-  symbol: "ART",
-  description: "Original artwork by Artist",
-  decimals: 0,
-  royalties: {
-    creator: "1ArtistBSVAddress...",
-    percentage: 10  // 10% royalty on secondary sales
-  }
+  subType: "collection",
+  subTypeData: {
+    description: "Original artwork by Artist",
+    quantity: 100,
+    rarityLabels: [],
+    traits: {}
+  },
+  royalties: [{
+    type: "address",
+    destination: "1ArtistBSVAddress...",
+    percentage: "0.10"
+  }]
 }
 
 // When selling on marketplace, royalties are automatically calculated
@@ -847,7 +837,7 @@ Build a complete NFT collection from scratch:
 
 ## Key Takeaways
 
-1. **BSV21 NFTs have rich metadata** with images and attributes
+1. **1Sat Ordinal NFTs are unique inscription UTXOs** with content and MAP metadata
 2. **Collections group related NFTs** together
 3. **Each NFT is a 1-satoshi UTXO** with inscribed data
 4. **Royalties are marketplace-enforced** percentages
@@ -872,7 +862,7 @@ The next lesson explores token transfer mechanics in depth, including splits, me
 
 ## Additional Resources
 
-- [BSV21 Specification](https://docs.1satordinals.com/bsv21) - NFT standard
+- [`@1sat/actions`](https://www.npmjs.com/package/@1sat/actions) - Current collection actions
 - [OpenSea Metadata Standards](https://docs.opensea.io/docs/metadata-standards) - Compatible format
 - [ORDFS Documentation](https://ordfs.network/) - Media access protocol
 - [1Sat Marketplace](https://1satordinals.com/) - Browse collections

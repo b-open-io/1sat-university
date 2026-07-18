@@ -50,7 +50,7 @@ Step 3: Sign and broadcast
 ### Basic Transfer Example
 
 ```typescript
-import { transferOrdToken, TokenType } from 'js-1sat-ord'
+import { transferOrdTokens, TokenType } from 'js-1sat-ord'
 import { fetchPayUtxos, fetchTokenUtxos } from 'js-1sat-ord'
 
 const simpleTransfer = async (
@@ -66,7 +66,7 @@ const simpleTransfer = async (
 
   const paymentUtxos = await fetchPayUtxos(paymentAddress)
   const tokenUtxos = await fetchTokenUtxos(
-    TokenType.BSV20,
+    TokenType.BSV21,
     tokenId,
     senderAddress
   )
@@ -84,9 +84,10 @@ const simpleTransfer = async (
   }
 
   // 3. Transfer
-  const { tx } = await transferOrdToken({
-    protocol: TokenType.BSV20,
+  const { tx } = await transferOrdTokens({
+    protocol: TokenType.BSV21,
     tokenID: tokenId,
+    decimals: 0, // Use the token deployment's actual decimals
     utxos: [paymentUtxos[0]],  // For fees
     inputTokens: tokenUtxos,    // Token inputs
     distributions: [{
@@ -157,7 +158,7 @@ const multiRecipientTransfer = async (
   // Get UTXOs
   const paymentUtxos = await fetchPayUtxos(paymentAddress)
   const tokenUtxos = await fetchTokenUtxos(
-    TokenType.BSV20,
+    TokenType.BSV21,
     tokenId,
     senderAddress
   )
@@ -175,9 +176,10 @@ const multiRecipientTransfer = async (
   }
 
   // Transfer to all recipients
-  const { tx } = await transferOrdToken({
-    protocol: TokenType.BSV20,
+  const { tx } = await transferOrdTokens({
+    protocol: TokenType.BSV21,
     tokenID: tokenId,
+    decimals: 0,
     utxos: [paymentUtxos[0]],
     inputTokens: tokenUtxos,
     distributions,  // Array of recipients
@@ -303,7 +305,7 @@ const splitTokens = async (
 
   // Get token UTXOs
   const tokenUtxos = await fetchTokenUtxos(
-    TokenType.BSV20,
+    TokenType.BSV21,
     tokenId,
     senderAddress
   )
@@ -327,9 +329,10 @@ const splitTokens = async (
     paymentPk.toAddress().toString()
   )
 
-  const { tx } = await transferOrdToken({
-    protocol: TokenType.BSV20,
+  const { tx } = await transferOrdTokens({
+    protocol: TokenType.BSV21,
     tokenID: tokenId,
+    decimals: 0,
     utxos: [paymentUtxos[0]],
     inputTokens: tokenUtxos,
     distributions,
@@ -366,7 +369,7 @@ const mergeTokens = async (
 
   // Get all token UTXOs
   const tokenUtxos = await fetchTokenUtxos(
-    TokenType.BSV20,
+    TokenType.BSV21,
     tokenId,
     senderAddress
   )
@@ -389,9 +392,10 @@ const mergeTokens = async (
   )
 
   // Send all tokens to yourself in one UTXO
-  const { tx } = await transferOrdToken({
-    protocol: TokenType.BSV20,
+  const { tx } = await transferOrdTokens({
+    protocol: TokenType.BSV21,
     tokenID: tokenId,
+    decimals: 0,
     utxos: [paymentUtxos[0]],
     inputTokens: tokenUtxos,
     distributions: [{
@@ -433,7 +437,7 @@ const getDetailedBalance = async (
   address: string
 ): Promise<TokenBalance> => {
   const utxos = await fetchTokenUtxos(
-    TokenType.BSV20,
+    TokenType.BSV21,
     tokenId,
     address
   )
@@ -672,7 +676,7 @@ const robustTransfer = async (
       }
 
       const tokenUtxos = await fetchTokenUtxos(
-        TokenType.BSV20,
+        TokenType.BSV21,
         tokenId,
         senderAddress
       )
@@ -699,9 +703,10 @@ const robustTransfer = async (
       console.log(`Using ${selectedUtxos.length} token UTXOs`)
 
       // Build transaction
-      const { tx } = await transferOrdToken({
-        protocol: TokenType.BSV20,
+      const { tx } = await transferOrdTokens({
+        protocol: TokenType.BSV21,
         tokenID: tokenId,
+        decimals: 0,
         utxos: [paymentUtxos[0]],
         inputTokens: selectedUtxos,
         distributions: [{

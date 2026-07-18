@@ -70,9 +70,9 @@ An input references a previous transaction's output (a UTXO) and provides proof 
 
 ```typescript
 interface TransactionInput {
-  sourceTXID: string           // Which transaction created this UTXO?
+  sourceTransaction: Transaction // Complete transaction containing the UTXO
   sourceOutputIndex: number    // Which output of that transaction?
-  unlockingScript: Script      // Proof you can spend it
+  unlockingScriptTemplate: ScriptTemplateUnlock
   sequence: number             // For relative timelocks (usually 0xffffffff)
 }
 ```
@@ -83,12 +83,13 @@ interface TransactionInput {
 import { Transaction, P2PKH, PrivateKey } from '@bsv/sdk'
 
 const privateKey = PrivateKey.fromWif('L5EZftvrYaSudiozVRzTqLcHLNDoVn7H5HSfM9BAN6tMJX8oTWz6')
+const sourceTransaction = Transaction.fromHex('01000000...')
 
 const tx = new Transaction()
 
 // Add an input
 tx.addInput({
-  sourceTXID: 'abc123def456...',
+  sourceTransaction,
   sourceOutputIndex: 0,
   unlockingScriptTemplate: new P2PKH().unlock(privateKey),
   sequence: 0xffffffff
@@ -118,17 +119,17 @@ You can have as many inputs as needed:
 ```typescript
 // Spending multiple UTXOs
 const utxos = [
-  { txid: 'abc...', vout: 0, satoshis: 50000 },
-  { txid: 'def...', vout: 1, satoshis: 75000 },
-  { txid: 'ghi...', vout: 2, satoshis: 25000 },
+  { sourceTransaction: Transaction.fromHex('01000000...'), sourceOutputIndex: 0 },
+  { sourceTransaction: Transaction.fromHex('01000000...'), sourceOutputIndex: 1 },
+  { sourceTransaction: Transaction.fromHex('01000000...'), sourceOutputIndex: 2 },
 ]
 
 const tx = new Transaction()
 
 for (const utxo of utxos) {
   tx.addInput({
-    sourceTXID: utxo.txid,
-    sourceOutputIndex: utxo.vout,
+    sourceTransaction: utxo.sourceTransaction,
+    sourceOutputIndex: utxo.sourceOutputIndex,
     unlockingScriptTemplate: new P2PKH().unlock(privateKey)
   })
 }
@@ -187,13 +188,13 @@ This says: "To spend this output, you must provide:
 OP_RETURN outputs store data on the blockchain:
 
 ```typescript
-import { Script, OpCode } from '@bsv/sdk'
+import { Script, OP, Utils } from '@bsv/sdk'
 
 // Create data output
 const dataScript = new Script()
-  .writeOpCode(OpCode.OP_FALSE)
-  .writeOpCode(OpCode.OP_RETURN)
-  .writeBuffer(Buffer.from('Hello, BSV!', 'utf8'))
+  .writeOpCode(OP.OP_FALSE)
+  .writeOpCode(OP.OP_RETURN)
+  .writeBin(Utils.toArray('Hello, BSV!', 'utf8'))
 
 tx.addOutput({
   lockingScript: dataScript,
@@ -251,46 +252,46 @@ Result: true (transaction is valid)
 ### Common Opcodes
 
 ```typescript
-import { OpCode } from '@bsv/sdk'
+import { OP } from '@bsv/sdk'
 
 // Stack manipulation
-OpCode.OP_DUP        // Duplicate top item
-OpCode.OP_DROP       // Remove top item
-OpCode.OP_SWAP       // Swap top two items
+OP.OP_DUP        // Duplicate top item
+OP.OP_DROP       // Remove top item
+OP.OP_SWAP       // Swap top two items
 
 // Arithmetic
-OpCode.OP_ADD        // Add top two items
-OpCode.OP_SUB        // Subtract
-OpCode.OP_MUL        // Multiply
+OP.OP_ADD        // Add top two items
+OP.OP_SUB        // Subtract
+OP.OP_MUL        // Multiply
 
 // Crypto
-OpCode.OP_HASH160    // Hash with SHA-256 then RIPEMD-160
-OpCode.OP_CHECKSIG   // Verify signature
+OP.OP_HASH160    // Hash with SHA-256 then RIPEMD-160
+OP.OP_CHECKSIG   // Verify signature
 
 // Flow control
-OpCode.OP_IF         // Conditional execution
-OpCode.OP_ELSE       // Else branch
-OpCode.OP_ENDIF      // End if
+OP.OP_IF         // Conditional execution
+OP.OP_ELSE       // Else branch
+OP.OP_ENDIF      // End if
 
 // Data
-OpCode.OP_RETURN     // Mark output as provably unspendable
+OP.OP_RETURN     // Mark output as provably unspendable
 ```
 
 ### Building Custom Scripts
 
 ```typescript
-import { Script, OpCode } from '@bsv/sdk'
+import { Script, OP, Utils } from '@bsv/sdk'
 
 // Simple addition puzzle
 const puzzleScript = new Script()
-  .writeOpCode(OpCode.OP_ADD)
-  .writeBigNum(5)
-  .writeOpCode(OpCode.OP_EQUAL)
+  .writeOpCode(OP.OP_ADD)
+  .writeBn(5)
+  .writeOpCode(OP.OP_EQUAL)
 
 // To unlock: provide two numbers that add to 5
 const unlockScript = new Script()
-  .writeBigNum(2)
-  .writeBigNum(3)
+  .writeBn(2)
+  .writeBn(3)
 
 // Combined: 2 3 OP_ADD 5 OP_EQUAL → true
 ```
@@ -300,16 +301,16 @@ const unlockScript = new Script()
 ```typescript
 // Locking Script (scriptPubKey)
 const lockingScript = new Script()
-  .writeOpCode(OpCode.OP_DUP)         // Duplicate public key
-  .writeOpCode(OpCode.OP_HASH160)     // Hash it
-  .writeBuffer(pubKeyHash)            // Compare to this hash
-  .writeOpCode(OpCode.OP_EQUALVERIFY) // Verify match
-  .writeOpCode(OpCode.OP_CHECKSIG)    // Check signature
+  .writeOpCode(OP.OP_DUP)         // Duplicate public key
+  .writeOpCode(OP.OP_HASH160)     // Hash it
+  .writeBin(pubKeyHash)            // Compare to this hash
+  .writeOpCode(OP.OP_EQUALVERIFY) // Verify match
+  .writeOpCode(OP.OP_CHECKSIG)    // Check signature
 
 // Unlocking Script (scriptSig)
 const unlockingScript = new Script()
-  .writeBuffer(signature)
-  .writeBuffer(publicKey)
+  .writeBin(signature)
+  .writeBin(publicKey)
 
 // Execution:
 // 1. <sig> <pubkey> OP_DUP OP_HASH160 <pkh> OP_EQUALVERIFY OP_CHECKSIG
@@ -362,21 +363,19 @@ console.log(`Estimated fee: ${fee} satoshis`)
 ### Fee Best Practices
 
 ```typescript
-class TransactionBuilder {
-  private feeRate = 50 // sat/KB
+import { SatoshisPerKilobyte } from '@bsv/sdk'
 
-  build(utxos: Utxo[], recipient: string, amount: number): Transaction {
+class TransactionBuilder {
+  async build(utxos: Utxo[], recipient: string, amount: number): Promise<Transaction> {
     const tx = new Transaction()
 
     // Add inputs
-    let inputTotal = 0
     for (const utxo of utxos) {
       tx.addInput({
-        sourceTXID: utxo.txid,
-        sourceOutputIndex: utxo.vout,
+        sourceTransaction: utxo.sourceTransaction,
+        sourceOutputIndex: utxo.sourceOutputIndex,
         unlockingScriptTemplate: new P2PKH().unlock(this.privateKey)
       })
-      inputTotal += utxo.satoshis
     }
 
     // Add recipient output
@@ -385,31 +384,13 @@ class TransactionBuilder {
       satoshis: amount
     })
 
-    // Calculate fee
-    const estimatedFee = this.estimateFee(tx)
-
-    // Add change output
-    const change = inputTotal - amount - estimatedFee
-    if (change > 546) { // Dust threshold
-      tx.addOutput({
-        lockingScript: new P2PKH().lock(this.changeAddress),
-        satoshis: change
-      })
-
-      // Recalculate fee with change output
-      const actualFee = this.estimateFee(tx)
-      const adjustedChange = inputTotal - amount - actualFee
-
-      // Update change amount
-      tx.outputs[1].satoshis = adjustedChange
-    }
-
+    tx.addOutput({
+      lockingScript: new P2PKH().lock(this.changeAddress),
+      change: true
+    })
+    await tx.fee(new SatoshisPerKilobyte(50))
+    await tx.sign()
     return tx
-  }
-
-  private estimateFee(tx: Transaction): number {
-    const size = tx.toHex().length / 2
-    return Math.ceil((size / 1000) * this.feeRate)
   }
 }
 ```
@@ -419,7 +400,7 @@ class TransactionBuilder {
 Let's build a complete transaction from scratch:
 
 ```typescript
-import { Transaction, PrivateKey, P2PKH } from '@bsv/sdk'
+import { P2PKH, PrivateKey, SatoshisPerKilobyte, Transaction } from '@bsv/sdk'
 
 async function createPaymentTransaction(
   privateKey: PrivateKey,
@@ -433,54 +414,34 @@ async function createPaymentTransaction(
     throw new Error('No UTXOs available')
   }
 
-  const totalInput = utxos.reduce((sum, u) => sum + u.satoshis, 0)
-
-  // 2. Estimate fee
-  const estimatedSize = 10 + (utxos.length * 148) + (2 * 34)
-  const estimatedFee = Math.ceil((estimatedSize / 1000) * 50)
-
-  // 3. Check if we have enough
-  if (totalInput < amountSatoshis + estimatedFee) {
-    throw new Error(
-      `Insufficient funds. Have: ${totalInput}, Need: ${amountSatoshis + estimatedFee}`
-    )
-  }
-
-  // 4. Create transaction
+  // 2. Create transaction
   const tx = new Transaction()
 
-  // 5. Add all inputs
+  // 3. Add all inputs
   for (const utxo of utxos) {
     tx.addInput({
-      sourceTXID: utxo.txid,
-      sourceOutputIndex: utxo.vout,
+      sourceTransaction: utxo.sourceTransaction,
+      sourceOutputIndex: utxo.sourceOutputIndex,
       unlockingScriptTemplate: new P2PKH().unlock(privateKey),
       sequence: 0xffffffff
     })
   }
 
-  // 6. Add recipient output
+  // 4. Add recipient output
   tx.addOutput({
     lockingScript: new P2PKH().lock(recipientAddress),
     satoshis: amountSatoshis
   })
 
-  // 7. Calculate change
-  const change = totalInput - amountSatoshis - estimatedFee
-
-  // 8. Add change output if not dust
-  if (change > 546) {
-    const changeAddress = privateKey.toPublicKey().toAddress()
-    tx.addOutput({
-      lockingScript: new P2PKH().lock(changeAddress),
-      satoshis: change
-    })
-  }
-
-  // 9. Sign transaction
+  // 5. Add change, calculate its amount, then sign
+  tx.addOutput({
+    lockingScript: new P2PKH().lock(privateKey.toAddress()),
+    change: true
+  })
+  await tx.fee(new SatoshisPerKilobyte(50))
   await tx.sign()
 
-  // 10. Return hex for broadcasting
+  // 6. Return hex for broadcasting
   return tx.toHex()
 }
 
@@ -488,10 +449,8 @@ async function createPaymentTransaction(
 const privateKey = PrivateKey.fromWif('your-private-key-wif')
 const utxos = [
   {
-    txid: 'abc123...',
-    vout: 0,
-    satoshis: 100000,
-    script: '76a914...'
+    sourceTransaction: Transaction.fromHex('01000000...'),
+    sourceOutputIndex: 0
   }
 ]
 
@@ -510,42 +469,39 @@ console.log('Ready to broadcast:', txHex)
 ### 1. Data Transaction (OP_RETURN)
 
 ```typescript
-import { Script, OpCode } from '@bsv/sdk'
+import { P2PKH, Script, OP, SatoshisPerKilobyte, Utils } from '@bsv/sdk'
 
-function createDataTransaction(
+async function createDataTransaction(
   privateKey: PrivateKey,
   utxos: Utxo[],
   data: string
-): Transaction {
+): Promise<Transaction> {
   const tx = new Transaction()
 
   // Add input
   tx.addInput({
-    sourceTXID: utxos[0].txid,
-    sourceOutputIndex: utxos[0].vout,
+    sourceTransaction: utxos[0].sourceTransaction,
+    sourceOutputIndex: utxos[0].sourceOutputIndex,
     unlockingScriptTemplate: new P2PKH().unlock(privateKey)
   })
 
   // Add data output
   const dataScript = new Script()
-    .writeOpCode(OpCode.OP_FALSE)
-    .writeOpCode(OpCode.OP_RETURN)
-    .writeBuffer(Buffer.from(data, 'utf8'))
+    .writeOpCode(OP.OP_FALSE)
+    .writeOpCode(OP.OP_RETURN)
+    .writeBin(Utils.toArray(data, 'utf8'))
 
   tx.addOutput({
     lockingScript: dataScript,
     satoshis: 0
   })
 
-  // Add change
-  const change = utxos[0].satoshis - 50 // Minimal fee
-  if (change > 546) {
-    tx.addOutput({
-      lockingScript: new P2PKH().lock(privateKey.toPublicKey().toAddress()),
-      satoshis: change
-    })
-  }
-
+  tx.addOutput({
+    lockingScript: new P2PKH().lock(privateKey.toAddress()),
+    change: true
+  })
+  await tx.fee(new SatoshisPerKilobyte(50))
+  await tx.sign()
   return tx
 }
 ```
@@ -553,49 +509,43 @@ function createDataTransaction(
 ### 2. Multi-Output Payment (Batch)
 
 ```typescript
+import { P2PKH, SatoshisPerKilobyte, Transaction } from '@bsv/sdk'
+
 interface Payment {
   address: string
   satoshis: number
 }
 
-function createBatchPayment(
+async function createBatchPayment(
   privateKey: PrivateKey,
   utxos: Utxo[],
   payments: Payment[]
-): Transaction {
+): Promise<Transaction> {
   const tx = new Transaction()
 
   // Add inputs
-  let totalInput = 0
   for (const utxo of utxos) {
     tx.addInput({
-      sourceTXID: utxo.txid,
-      sourceOutputIndex: utxo.vout,
+      sourceTransaction: utxo.sourceTransaction,
+      sourceOutputIndex: utxo.sourceOutputIndex,
       unlockingScriptTemplate: new P2PKH().unlock(privateKey)
     })
-    totalInput += utxo.satoshis
   }
 
   // Add payment outputs
-  let totalOutput = 0
   for (const payment of payments) {
     tx.addOutput({
       lockingScript: new P2PKH().lock(payment.address),
       satoshis: payment.satoshis
     })
-    totalOutput += payment.satoshis
   }
 
-  // Add change
-  const fee = 50 * Math.ceil(tx.toHex().length / 2000)
-  const change = totalInput - totalOutput - fee
-  if (change > 546) {
-    tx.addOutput({
-      lockingScript: new P2PKH().lock(privateKey.toPublicKey().toAddress()),
-      satoshis: change
-    })
-  }
-
+  tx.addOutput({
+    lockingScript: new P2PKH().lock(privateKey.toAddress()),
+    change: true
+  })
+  await tx.fee(new SatoshisPerKilobyte(50))
+  await tx.sign()
   return tx
 }
 ```
@@ -603,19 +553,19 @@ function createBatchPayment(
 ### 3. Time-Locked Transaction
 
 ```typescript
-function createTimeLocked(
+async function createTimeLocked(
   privateKey: PrivateKey,
   utxo: Utxo,
   recipientAddress: string,
   amount: number,
   lockUntilBlock: number
-): Transaction {
+): Promise<Transaction> {
   const tx = new Transaction()
 
   // Add input with custom sequence
   tx.addInput({
-    sourceTXID: utxo.txid,
-    sourceOutputIndex: utxo.vout,
+    sourceTransaction: utxo.sourceTransaction,
+    sourceOutputIndex: utxo.sourceOutputIndex,
     unlockingScriptTemplate: new P2PKH().unlock(privateKey),
     sequence: 0xfffffffe // Enable locktime
   })
@@ -629,6 +579,7 @@ function createTimeLocked(
   // Set locktime
   tx.lockTime = lockUntilBlock
 
+  await tx.sign()
   return tx
 }
 ```
@@ -733,18 +684,18 @@ console.log('High priority:', recommendFee(2, 2, 'high'))
 Create a 2-of-2 multisig transaction:
 
 ```typescript
-import { Script, OpCode } from '@bsv/sdk'
+import { Script, OP, Utils } from '@bsv/sdk'
 
 function createMultisigLockingScript(
   pubKey1: string,
   pubKey2: string
 ): Script {
   return new Script()
-    .writeBigNum(2)  // Require 2 signatures
-    .writeBuffer(Buffer.from(pubKey1, 'hex'))
-    .writeBuffer(Buffer.from(pubKey2, 'hex'))
-    .writeBigNum(2)  // Out of 2 keys
-    .writeOpCode(OpCode.OP_CHECKMULTISIG)
+    .writeBn(2)  // Require 2 signatures
+    .writeBin(Utils.toArray(pubKey1, 'hex'))
+    .writeBin(Utils.toArray(pubKey2, 'hex'))
+    .writeBn(2)  // Out of 2 keys
+    .writeOpCode(OP.OP_CHECKMULTISIG)
 }
 
 // Implement the complete multisig transaction builder

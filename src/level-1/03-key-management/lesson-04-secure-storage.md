@@ -454,7 +454,7 @@ class SecureWalletManager {
     console.log('=== Wallet Information ===')
     console.log('Label:', this.label || 'Unnamed')
     console.log('Address:', this.rootKey.toPublicKey().toAddress())
-    console.log('Public Key:', this.rootKey.toPublicKey().toHex())
+    console.log('Public Key:', this.rootKey.toPublicKey().toDER('hex'))
     console.log('Has BAP IDs:', this.bapIds ? 'Yes' : 'No')
   }
 
@@ -821,7 +821,7 @@ In the next lesson, we'll learn about:
 
 ## Additional Resources
 
-- [bitcoin-backup GitHub](https://github.com/bitcoin-sv/bitcoin-backup)
+- [bitcoin-backup GitHub](https://github.com/rohenaz/bitcoin-backup)
 - [AES-GCM Specification](https://nvlpubs.nist.gov/nistpubs/Legacy/SP/nistspecialpublication800-38d.pdf)
 - [PBKDF2 RFC 2898](https://www.ietf.org/rfc/rfc2898.txt)
 - [OWASP Cryptographic Storage](https://owasp.org/www-project-cheat-sheets/cheatsheets/Cryptographic_Storage_Cheat_Sheet)

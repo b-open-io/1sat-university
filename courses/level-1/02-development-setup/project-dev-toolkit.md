@@ -352,7 +352,7 @@ export class GenerateCommand {
         keys.push({
           wif: privateKey.toWif(),
           hex: privateKey.toHex(),
-          publicKey: publicKey.toHex(),
+          publicKey: publicKey.toDER('hex'),
           address: publicKey.toAddress()
         });
       }
@@ -424,7 +424,7 @@ export class ImportCommand {
       const keyInfo: KeyInfo = {
         wif: privateKey.toWif(),
         hex: privateKey.toHex(),
-        publicKey: publicKey.toHex(),
+        publicKey: publicKey.toDER('hex'),
         address: publicKey.toAddress()
       };
 

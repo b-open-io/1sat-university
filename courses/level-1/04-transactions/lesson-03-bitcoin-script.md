@@ -46,27 +46,27 @@ OP_LESSTHAN   Stack: [1]  (true, 5 < 10)
 ### Stack Manipulation
 
 ```typescript
-import { Script, OpCode } from '@bsv/sdk'
+import { Script, OP } from '@bsv/sdk'
 
 const script = new Script()
 
 // OP_DUP - Duplicates top stack item
-script.writeOpCode(OpCode.OP_DUP)
+script.writeOpCode(OP.OP_DUP)
 // Input:  [x]
 // Output: [x, x]
 
 // OP_DROP - Removes top stack item
-script.writeOpCode(OpCode.OP_DROP)
+script.writeOpCode(OP.OP_DROP)
 // Input:  [x, y]
 // Output: [x]
 
 // OP_SWAP - Swaps top two items
-script.writeOpCode(OpCode.OP_SWAP)
+script.writeOpCode(OP.OP_SWAP)
 // Input:  [x, y]
 // Output: [y, x]
 
 // OP_ROT - Rotates top three items
-script.writeOpCode(OpCode.OP_ROT)
+script.writeOpCode(OP.OP_ROT)
 // Input:  [x, y, z]
 // Output: [y, z, x]
 ```
@@ -74,27 +74,27 @@ script.writeOpCode(OpCode.OP_ROT)
 ### Arithmetic Opcodes
 
 ```typescript
-import { Script, OpCode } from '@bsv/sdk'
+import { Script, OP } from '@bsv/sdk'
 
 const script = new Script()
 
 // OP_ADD - Adds top two items
-script.writeOpCode(OpCode.OP_ADD)
+script.writeOpCode(OP.OP_ADD)
 // Input:  [a, b]
 // Output: [a + b]
 
 // OP_SUB - Subtracts top from second
-script.writeOpCode(OpCode.OP_SUB)
+script.writeOpCode(OP.OP_SUB)
 // Input:  [a, b]
 // Output: [a - b]
 
 // OP_MUL - Multiplies top two items (re-enabled in BSV)
-script.writeOpCode(OpCode.OP_MUL)
+script.writeOpCode(OP.OP_MUL)
 // Input:  [a, b]
 // Output: [a * b]
 
 // OP_DIV - Divides second by top (re-enabled in BSV)
-script.writeOpCode(OpCode.OP_DIV)
+script.writeOpCode(OP.OP_DIV)
 // Input:  [a, b]
 // Output: [a / b]
 ```
@@ -102,26 +102,26 @@ script.writeOpCode(OpCode.OP_DIV)
 ### Comparison Opcodes
 
 ```typescript
-import { Script, OpCode } from '@bsv/sdk'
+import { Script, OP } from '@bsv/sdk'
 
 const script = new Script()
 
 // OP_EQUAL - Checks if top two items are equal
-script.writeOpCode(OpCode.OP_EQUAL)
+script.writeOpCode(OP.OP_EQUAL)
 // Input:  [a, b]
 // Output: [1] if a == b, [0] otherwise
 
 // OP_EQUALVERIFY - OP_EQUAL followed by OP_VERIFY
-script.writeOpCode(OpCode.OP_EQUALVERIFY)
+script.writeOpCode(OP.OP_EQUALVERIFY)
 // Fails transaction if top two items not equal
 
 // OP_LESSTHAN - Checks if second < top
-script.writeOpCode(OpCode.OP_LESSTHAN)
+script.writeOpCode(OP.OP_LESSTHAN)
 // Input:  [a, b]
 // Output: [1] if a < b, [0] otherwise
 
 // OP_GREATERTHAN - Checks if second > top
-script.writeOpCode(OpCode.OP_GREATERTHAN)
+script.writeOpCode(OP.OP_GREATERTHAN)
 // Input:  [a, b]
 // Output: [1] if a > b, [0] otherwise
 ```
@@ -129,76 +129,76 @@ script.writeOpCode(OpCode.OP_GREATERTHAN)
 ### Cryptographic Opcodes
 
 ```typescript
-import { Script, OpCode } from '@bsv/sdk'
+import { Script, OP } from '@bsv/sdk'
 
 const script = new Script()
 
 // OP_HASH160 - SHA256 then RIPEMD160
-script.writeOpCode(OpCode.OP_HASH160)
+script.writeOpCode(OP.OP_HASH160)
 // Input:  [data]
 // Output: [RIPEMD160(SHA256(data))]
 
 // OP_SHA256 - SHA256 hash
-script.writeOpCode(OpCode.OP_SHA256)
+script.writeOpCode(OP.OP_SHA256)
 // Input:  [data]
 // Output: [SHA256(data)]
 
 // OP_CHECKSIG - Verifies signature
-script.writeOpCode(OpCode.OP_CHECKSIG)
+script.writeOpCode(OP.OP_CHECKSIG)
 // Input:  [signature, publicKey]
 // Output: [1] if valid, [0] otherwise
 
 // OP_CHECKMULTISIG - Verifies multiple signatures
-script.writeOpCode(OpCode.OP_CHECKMULTISIG)
+script.writeOpCode(OP.OP_CHECKMULTISIG)
 // Complex multi-signature verification
 ```
 
 ### Control Flow Opcodes
 
 ```typescript
-import { Script, OpCode } from '@bsv/sdk'
+import { Script, OP } from '@bsv/sdk'
 
 const script = new Script()
 
 // OP_IF - Conditional execution
-script.writeOpCode(OpCode.OP_IF)
+script.writeOpCode(OP.OP_IF)
 // If top stack item is true, execute following opcodes
 
 // OP_ELSE - Alternative branch
-script.writeOpCode(OpCode.OP_ELSE)
+script.writeOpCode(OP.OP_ELSE)
 // Execute if OP_IF condition was false
 
 // OP_ENDIF - End conditional
-script.writeOpCode(OpCode.OP_ENDIF)
+script.writeOpCode(OP.OP_ENDIF)
 // Marks end of OP_IF/OP_ELSE block
 
 // OP_VERIFY - Fail if top stack item is false
-script.writeOpCode(OpCode.OP_VERIFY)
+script.writeOpCode(OP.OP_VERIFY)
 // Removes top item and fails if it was false
 
 // OP_RETURN - Marks output as unspendable (data storage)
-script.writeOpCode(OpCode.OP_RETURN)
+script.writeOpCode(OP.OP_RETURN)
 // Transaction succeeds but output can't be spent
 ```
 
 ### Constant Opcodes
 
 ```typescript
-import { Script, OpCode } from '@bsv/sdk'
+import { Script, OP } from '@bsv/sdk'
 
 const script = new Script()
 
 // OP_FALSE / OP_0 - Pushes empty array (false)
-script.writeOpCode(OpCode.OP_FALSE)
+script.writeOpCode(OP.OP_FALSE)
 // Stack: [[]]
 
 // OP_TRUE / OP_1 - Pushes 1
-script.writeOpCode(OpCode.OP_TRUE)
+script.writeOpCode(OP.OP_TRUE)
 // Stack: [1]
 
 // OP_1 through OP_16 - Push numbers 1-16
-script.writeOpCode(OpCode.OP_2)  // Pushes 2
-script.writeOpCode(OpCode.OP_16) // Pushes 16
+script.writeOpCode(OP.OP_2)  // Pushes 2
+script.writeOpCode(OP.OP_16) // Pushes 16
 ```
 
 ## P2PKH Script Breakdown
@@ -237,16 +237,25 @@ console.log('Locking script:', lockingScript.toHex())
 import { P2PKH, PrivateKey, Transaction } from '@bsv/sdk'
 
 const privateKey = PrivateKey.fromWif('L5EYT...')
+const sourceTransaction = Transaction.fromHex('01000000...')
 
-// The .sign() method creates the unlocking script automatically
 const tx = new Transaction()
-  .from(utxos)
-  .to(recipientAddress, amount)
-  .change(changeAddress)
-  .sign(privateKey)
+tx.addInput({
+  sourceTransaction,
+  sourceOutputIndex: 0,
+  unlockingScriptTemplate: new P2PKH().unlock(privateKey)
+})
+tx.addP2PKHOutput(recipientAddress, amount)
+tx.addOutput({
+  lockingScript: new P2PKH().lock(changeAddress),
+  change: true
+})
+
+await tx.fee()
+await tx.sign()
 
 // Unlocking scripts are now populated
-console.log('Input unlocking script:', tx.inputs[0].unlockingScript.toHex())
+console.log('Input unlocking script:', tx.inputs[0].unlockingScript?.toHex())
 ```
 
 ### P2PKH Execution Flow
@@ -285,15 +294,15 @@ Result: Script succeeds if top stack = 1
 ### Simple Math Script
 
 ```typescript
-import { Script, OpCode } from '@bsv/sdk'
+import { Script, OP } from '@bsv/sdk'
 
 // Script: 2 + 3 = 5
 const script = new Script()
-  .writeOpCode(OpCode.OP_2)
-  .writeOpCode(OpCode.OP_3)
-  .writeOpCode(OpCode.OP_ADD)
-  .writeOpCode(OpCode.OP_5)
-  .writeOpCode(OpCode.OP_EQUAL)
+  .writeOpCode(OP.OP_2)
+  .writeOpCode(OP.OP_3)
+  .writeOpCode(OP.OP_ADD)
+  .writeOpCode(OP.OP_5)
+  .writeOpCode(OP.OP_EQUAL)
 
 console.log('Script hex:', script.toHex())
 
@@ -311,21 +320,21 @@ console.log('Script hex:', script.toHex())
 A script that requires knowing a preimage of a hash.
 
 ```typescript
-import { Script, OpCode, Hash } from '@bsv/sdk'
+import { Hash, Script, OP, Utils } from '@bsv/sdk'
 
 // Secret preimage
-const secret = Buffer.from('my-secret-password')
+const secret = Utils.toArray('my-secret-password', 'utf8')
 const secretHash = Hash.hash160(secret)
 
 // Locking script: OP_HASH160 <hash> OP_EQUAL
 const lockingScript = new Script()
-  .writeOpCode(OpCode.OP_HASH160)
-  .writeBuffer(secretHash)
-  .writeOpCode(OpCode.OP_EQUAL)
+  .writeOpCode(OP.OP_HASH160)
+  .writeBin(secretHash)
+  .writeOpCode(OP.OP_EQUAL)
 
 // Unlocking script: <preimage>
 const unlockingScript = new Script()
-  .writeBuffer(secret)
+  .writeBin(secret)
 
 // Execution:
 // Stack: []
@@ -340,7 +349,7 @@ const unlockingScript = new Script()
 Requires 2 of 3 signatures to spend.
 
 ```typescript
-import { Script, OpCode, PrivateKey } from '@bsv/sdk'
+import { Script, OP, PrivateKey } from '@bsv/sdk'
 
 // Generate 3 key pairs
 const keys = [
@@ -353,12 +362,12 @@ const publicKeys = keys.map(k => k.toPublicKey())
 
 // Locking script: 2 <pubKey1> <pubKey2> <pubKey3> 3 OP_CHECKMULTISIG
 const lockingScript = new Script()
-  .writeOpCode(OpCode.OP_2) // Require 2 signatures
-  .writeBuffer(publicKeys[0].toDER())
-  .writeBuffer(publicKeys[1].toDER())
-  .writeBuffer(publicKeys[2].toDER())
-  .writeOpCode(OpCode.OP_3) // Out of 3 public keys
-  .writeOpCode(OpCode.OP_CHECKMULTISIG)
+  .writeOpCode(OP.OP_2) // Require 2 signatures
+  .writeBin(publicKeys[0].toDER())
+  .writeBin(publicKeys[1].toDER())
+  .writeBin(publicKeys[2].toDER())
+  .writeOpCode(OP.OP_3) // Out of 3 public keys
+  .writeOpCode(OP.OP_CHECKMULTISIG)
 
 // Unlocking script: OP_0 <sig1> <sig2>
 // (OP_0 is a bug workaround in CHECKMULTISIG)
@@ -369,25 +378,25 @@ const lockingScript = new Script()
 Store arbitrary data on-chain.
 
 ```typescript
-import { Script, OpCode } from '@bsv/sdk'
+import { Script, OP, Utils } from '@bsv/sdk'
 
 // Single data push
-const data = Buffer.from('Hello, BSV!')
+const data = Utils.toArray('Hello, BSV!', 'utf8')
 const script = new Script()
-  .writeOpCode(OpCode.OP_FALSE)
-  .writeOpCode(OpCode.OP_RETURN)
-  .writeBuffer(data)
+  .writeOpCode(OP.OP_FALSE)
+  .writeOpCode(OP.OP_RETURN)
+  .writeBin(data)
 
 // Multiple data pushes (protocol data)
 const protocolScript = new Script()
-  .writeOpCode(OpCode.OP_FALSE)
-  .writeOpCode(OpCode.OP_RETURN)
-  .writeBuffer(Buffer.from('1PuQa7K62MiKCtssSLKy1kh56WWU7MtUR5')) // MAP protocol
-  .writeBuffer(Buffer.from('SET'))
-  .writeBuffer(Buffer.from('app'))
-  .writeBuffer(Buffer.from('my-app'))
-  .writeBuffer(Buffer.from('type'))
-  .writeBuffer(Buffer.from('post'))
+  .writeOpCode(OP.OP_FALSE)
+  .writeOpCode(OP.OP_RETURN)
+  .writeBin(Utils.toArray('1PuQa7K62MiKCtssSLKy1kh56WWU7MtUR5', 'utf8'))
+  .writeBin(Utils.toArray('SET', 'utf8'))
+  .writeBin(Utils.toArray('app', 'utf8'))
+  .writeBin(Utils.toArray('my-app', 'utf8'))
+  .writeBin(Utils.toArray('type', 'utf8'))
+  .writeBin(Utils.toArray('post', 'utf8'))
 
 console.log('OP_RETURN script:', protocolScript.toHex())
 ```
@@ -399,7 +408,7 @@ console.log('OP_RETURN script:', protocolScript.toHex())
 Build a tool to trace script execution step-by-step.
 
 ```typescript
-import { Script, OpCode } from '@bsv/sdk'
+import { Script, OP } from '@bsv/sdk'
 
 function traceExecution(script: Script) {
   console.log('=== Script Execution Trace ===')
@@ -423,8 +432,8 @@ function traceExecution(script: Script) {
       console.log(`Step ${i + 1}: PUSH DATA`)
     } else {
       // Opcode
-      const opName = Object.keys(OpCode).find(
-        key => OpCode[key as keyof typeof OpCode] === chunk.op
+      const opName = Object.keys(OP).find(
+        key => OP[key as keyof typeof OP] === chunk.op
       )
       console.log(`Step ${i + 1}: ${opName}`)
     }
@@ -438,9 +447,9 @@ function traceExecution(script: Script) {
 
 // Test with a simple script
 const testScript = new Script()
-  .writeOpCode(OpCode.OP_2)
-  .writeOpCode(OpCode.OP_3)
-  .writeOpCode(OpCode.OP_ADD)
+  .writeOpCode(OP.OP_2)
+  .writeOpCode(OP.OP_3)
+  .writeOpCode(OP.OP_ADD)
 
 traceExecution(testScript)
 ```
@@ -450,31 +459,31 @@ traceExecution(testScript)
 Create a hash puzzle that requires knowing a secret.
 
 ```typescript
-import { Script, OpCode, Hash, Transaction } from '@bsv/sdk'
+import { Hash, Script, OP, Utils } from '@bsv/sdk'
 
 function createHashPuzzle(secret: string) {
-  const secretBuffer = Buffer.from(secret)
+  const secretBuffer = Utils.toArray(secret, 'utf8')
   const secretHash = Hash.hash160(secretBuffer)
 
   // Locking script
   const lockingScript = new Script()
-    .writeOpCode(OpCode.OP_HASH160)
-    .writeBuffer(secretHash)
-    .writeOpCode(OpCode.OP_EQUAL)
+    .writeOpCode(OP.OP_HASH160)
+    .writeBin(secretHash)
+    .writeOpCode(OP.OP_EQUAL)
 
   console.log('Hash puzzle created')
-  console.log('Secret hash:', secretHash.toString('hex'))
+  console.log('Secret hash:', Utils.toHex(secretHash))
   console.log('Locking script:', lockingScript.toHex())
 
   return { lockingScript, secretHash }
 }
 
 function createHashPuzzleSolution(secret: string) {
-  const secretBuffer = Buffer.from(secret)
+  const secretBuffer = Utils.toArray(secret, 'utf8')
 
   // Unlocking script
   const unlockingScript = new Script()
-    .writeBuffer(secretBuffer)
+    .writeBin(secretBuffer)
 
   console.log('Solution created')
   console.log('Unlocking script:', unlockingScript.toHex())
@@ -497,19 +506,19 @@ console.log('\nTo spend this output, you need to know the secret!')
 Create a script that can only be spent after a certain time.
 
 ```typescript
-import { Script, OpCode, Transaction } from '@bsv/sdk'
+import { Script, OP, Utils } from '@bsv/sdk'
 
-function createTimeLock(unlockTime: number, pubKeyHash: Buffer) {
+function createTimeLock(unlockTime: number, pubKeyHash: number[]) {
   // Locking script: <time> OP_CHECKLOCKTIMEVERIFY OP_DROP <P2PKH>
   const lockingScript = new Script()
-    .writeBuffer(Buffer.from([unlockTime])) // Time as bytes
-    .writeOpCode(OpCode.OP_CHECKLOCKTIMEVERIFY)
-    .writeOpCode(OpCode.OP_DROP)
-    .writeOpCode(OpCode.OP_DUP)
-    .writeOpCode(OpCode.OP_HASH160)
-    .writeBuffer(pubKeyHash)
-    .writeOpCode(OpCode.OP_EQUALVERIFY)
-    .writeOpCode(OpCode.OP_CHECKSIG)
+    .writeNumber(unlockTime)
+    .writeOpCode(OP.OP_CHECKLOCKTIMEVERIFY)
+    .writeOpCode(OP.OP_DROP)
+    .writeOpCode(OP.OP_DUP)
+    .writeOpCode(OP.OP_HASH160)
+    .writeBin(pubKeyHash)
+    .writeOpCode(OP.OP_EQUALVERIFY)
+    .writeOpCode(OP.OP_CHECKSIG)
 
   console.log('Time-locked script created')
   console.log('Unlock time:', unlockTime)
@@ -520,7 +529,7 @@ function createTimeLock(unlockTime: number, pubKeyHash: Buffer) {
 
 // Create time lock for block 800,000
 const unlockBlock = 800000
-const pubKeyHash = Buffer.from('your-pub-key-hash-here', 'hex')
+const pubKeyHash = Utils.toArray('00112233445566778899aabbccddeeff00112233', 'hex')
 const timeLockScript = createTimeLock(unlockBlock, pubKeyHash)
 ```
 
@@ -529,7 +538,7 @@ const timeLockScript = createTimeLock(unlockBlock, pubKeyHash)
 Parse data from OP_RETURN outputs.
 
 ```typescript
-import { Script, OpCode } from '@bsv/sdk'
+import { Script, OP, Utils } from '@bsv/sdk'
 
 function parseOpReturn(script: Script): string[] {
   const chunks = script.chunks
@@ -542,7 +551,7 @@ function parseOpReturn(script: Script): string[] {
 
   // First should be OP_FALSE (OP_0)
   // Second should be OP_RETURN
-  if (chunks[1].op !== OpCode.OP_RETURN) {
+  if (chunks[1].op !== OP.OP_RETURN) {
     throw new Error('Not an OP_RETURN script')
   }
 
@@ -550,7 +559,7 @@ function parseOpReturn(script: Script): string[] {
   for (let i = 2; i < chunks.length; i++) {
     const chunk = chunks[i]
     if (chunk.data) {
-      data.push(chunk.data.toString('utf8'))
+      data.push(Utils.encode(chunk.data, 'utf8') as string)
     }
   }
 
@@ -559,10 +568,10 @@ function parseOpReturn(script: Script): string[] {
 
 // Test with OP_RETURN script
 const opReturnScript = new Script()
-  .writeOpCode(OpCode.OP_FALSE)
-  .writeOpCode(OpCode.OP_RETURN)
-  .writeBuffer(Buffer.from('Hello'))
-  .writeBuffer(Buffer.from('World'))
+  .writeOpCode(OP.OP_FALSE)
+  .writeOpCode(OP.OP_RETURN)
+  .writeBin(Utils.toArray('Hello', 'utf8'))
+  .writeBin(Utils.toArray('World', 'utf8'))
 
 const parsed = parseOpReturn(opReturnScript)
 console.log('Parsed data:', parsed) // ['Hello', 'World']

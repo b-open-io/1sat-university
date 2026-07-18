@@ -3,7 +3,7 @@
 ## Learning Objectives
 
 - How Bitcoin message signing enables authentication
-- The difference between BSM (legacy) and BRC-77 (modern) schemes
+- The difference between BSM, BRC-77, AIP, and SIGMA
 - Generating authentication tokens using bitcoin-auth
 - Verifying signatures server-side
 - Implementing secure authentication flows
@@ -36,11 +36,25 @@ Bitcoin authentication leverages the cryptographic signatures used in Bitcoin tr
 
 ---
 
-## Authentication Schemes
+## Four Different Signing Layers
+
+| Mechanism | Purpose | Signed context | Typical API or marker |
+|---|---|---|---|
+| BSM | Sign arbitrary messages with Bitcoin Signed Message framing | The supplied message bytes | `@1sat/actions` `signBsm`, `@bsv/sdk` `BSM` |
+| BRC-77 | Authenticate an HTTP request payload | `requestPath | timestamp | bodyHash` | `bitcoin-auth`, `@1sat/actions` `getAuthToken` |
+| AIP | Prove authorship of preceding BitCom data | Serialized OP_RETURN protocol fields and separator | Prefix `15PciHG22SNLQJXMoSUaWVi7WSqc7hCfva` |
+| SIGMA | Bind script authorship to transaction input context | Input outpoint hash plus output script hash | `SIGMA BSM <address> <compactSig> <vin>` |
+
+These are not aliases. SIGMA commonly names `BSM` as its internal signature
+algorithm, but that does not turn a plain BSM signature into a SIGMA proof.
+AIP signs OP_RETURN protocol fields; BRC-77 signs an HTTP request payload.
+
+## Request Authentication Schemes
 
 ### BSM (Bitcoin Signed Message)
 
-The legacy Bitcoin Signed Message format, used for backwards compatibility.
+Bitcoin Signed Message framing, supported by `bitcoin-auth` for systems that
+expect a BSM token.
 
 **Format:**
 ```
@@ -52,20 +66,18 @@ pubkey|bsm|timestamp|requestPath|signature
 - Compatibility with older wallets
 - Applications requiring BSM specifically
 
-### BRC-77 (Modern Standard)
+### BRC-77 (Request Authentication)
 
-The recommended modern signing standard using `SignedMessage.sign()`.
+The default request-signing scheme in the installed `bitcoin-auth` package.
 
 **Format:**
 ```
 pubkey|brc77|timestamp|requestPath|signature
 ```
 
-**Advantages:**
-- Consistent with other BSV protocols (SIGMA, AIP)
-- Uses same signing method as transactions
-- Better standardization
-- Default in bitcoin-auth library
+Its signature commits to the request path, timestamp, and optional body hash.
+The signature field is a base64-encoded BRC-77 SignedMessage envelope. It is
+not an AIP suffix, a SIGMA record, or a transaction signature.
 
 ---
 
@@ -74,7 +86,7 @@ pubkey|brc77|timestamp|requestPath|signature
 ### Installation
 
 ```bash
-bun add bitcoin-auth @bsv/sdk
+bun add bitcoin-auth @1sat/actions @bsv/sdk
 ```
 
 ### Basic Imports
@@ -83,6 +95,68 @@ bun add bitcoin-auth @bsv/sdk
 import { getAuthToken, verifyAuthToken, parseAuthToken } from 'bitcoin-auth'
 import { PrivateKey } from '@bsv/sdk'
 ```
+
+`bitcoin-auth` is appropriate when the caller intentionally supplies a WIF.
+In a wallet application, prefer the BRC-100 signing interface shown below so
+the private key does not leave the wallet.
+
+### Wallet-backed BRC-77 with `@1sat/actions`
+
+```typescript
+import { createContext, getAuthToken } from '@1sat/actions'
+
+const ctx = createContext(wallet)
+const body = JSON.stringify({ name: 'gadget', price: 9.99 })
+const result = await getAuthToken.execute(ctx, {
+  requestPath: '/api/items',
+  body,
+  bodyEncoding: 'utf8',
+})
+
+if (result.error || !result.authToken) {
+  throw new Error(result.error ?? 'No auth token returned')
+}
+
+const response = await fetch('/api/items', {
+  method: 'POST',
+  headers: {
+    'Content-Type': 'application/json',
+    'X-Auth-Token': result.authToken,
+  },
+  body,
+})
+```
+
+The action uses wallet protocol `[2, "message signing"]`, a fresh random key
+ID, and `counterparty: "anyone"`. It returns the same five-part outer form:
+`pubkey|brc77|timestamp|requestPath|base64Envelope`.
+
+### Wallet-backed BSM with `@1sat/actions`
+
+Use `signBsm` when the receiving protocol explicitly expects a plain Bitcoin
+Signed Message proof rather than a BRC-77 request token:
+
+```typescript
+import { signBsm } from '@1sat/actions'
+
+const signed = await signBsm.execute(ctx, {
+  message: 'Sign in to example.com',
+  encoding: 'utf8',
+  tag: {
+    label: 'login',
+    id: 'challenge-42',
+    domain: 'example.com',
+    meta: {},
+  },
+})
+
+if (signed.error) throw new Error(signed.error)
+console.log(signed.address, signed.pubKey, signed.sig)
+```
+
+This returns a compact recoverable BSM signature. It does not return a BRC-77
+HTTP token; the application must define the challenge, expiry, and replay
+rules for the message.
 
 ---
 
@@ -105,7 +179,7 @@ const token = getAuthToken({
 })
 
 console.log(token)
-// Output: 02a45894...|brc77|2025-01-13T10:30:00.000Z|/api/items|3045022100...
+// Output: 02a45894...|brc77|2026-07-18T10:30:00.000Z|/api/items|<base64 envelope>
 ```
 
 ### Token with Request Body
@@ -285,6 +359,14 @@ function verifyRequest(req: Request): string {
   }
 
   const body = req.body ? JSON.stringify(req.body) : undefined
+  const parsed = parseAuthToken(token)
+  if (!parsed) throw new Error('Malformed auth token')
+
+  // bitcoin-auth's timePad accepts limited future skew; enforce maximum age too.
+  const ageMs = Date.now() - Date.parse(parsed.timestamp)
+  if (!Number.isFinite(ageMs) || ageMs < -5 * 60_000 || ageMs > 5 * 60_000) {
+    throw new Error('Auth token timestamp is outside the allowed window')
+  }
 
   const isValid = verifyAuthToken(
     token,
@@ -293,7 +375,7 @@ function verifyRequest(req: Request): string {
       timestamp: new Date().toISOString(),
       body
     },
-    5 // 5 minute time window
+    5 // minutes of future clock-skew tolerance in the current library
   )
 
   if (!isValid) {
@@ -301,8 +383,7 @@ function verifyRequest(req: Request): string {
   }
 
   // Return authenticated public key
-  const { pubkey } = parseAuthToken(token)
-  return pubkey
+  return parsed.pubkey
 }
 ```
 
@@ -437,35 +518,31 @@ pubkey | scheme | timestamp | requestPath | signature
 2. **scheme**: `brc77` or `bsm`
 3. **timestamp**: ISO 8601 format (e.g., `2025-01-13T10:30:00.000Z`)
 4. **requestPath**: The API endpoint (e.g., `/api/items`)
-5. **signature**: DER-encoded ECDSA signature (hex)
+5. **signature**: Scheme-specific base64 payload: compact BSM for `bsm`, or a
+   BRC-77 SignedMessage envelope for `brc77`
 
 ### Signature Verification Process
 
 1. **Extract Components**: Parse token into parts
 2. **Reconstruct Message**: Combine timestamp, requestPath, and body
 3. **Verify Signature**: Check signature against pubkey and message
-4. **Check Timestamp**: Ensure request is within time window
+4. **Check Timestamp**: Enforce maximum age and allowed future clock skew
 5. **Compare Path**: Verify requestPath matches actual request
 
-### Time Window Security
+### Timestamp and Replay Security
 
-The time window prevents replay attacks:
+In the installed `bitcoin-auth`, `timePad` is a minutes-based allowance for a
+token timestamp ahead of the verifier's target timestamp. It is not, by
+itself, a maximum-age check and it does not make a token one-time-use.
 
 ```typescript
-// 5 minute window (default recommended)
+// Allow up to five minutes of future clock skew during signature verification.
 verifyAuthToken(token, params, 5)
-
-// Stricter 1 minute window
-verifyAuthToken(token, params, 1)
-
-// More lenient 10 minute window (not recommended)
-verifyAuthToken(token, params, 10)
 ```
 
-**Considerations:**
-- Shorter windows are more secure but sensitive to clock skew
-- Longer windows are more forgiving but vulnerable to replay attacks
-- 5 minutes is a good balance for most applications
+Your middleware must separately reject old timestamps. For state-changing
+requests, also store a short-lived digest of accepted tokens (or issue a
+server nonce/challenge) and reject reuse.
 
 ---
 
@@ -514,12 +591,14 @@ const token = getAuthToken({
 
 ### 4. Prevent Token Reuse
 
-Tokens are time-bound and path-specific:
+Path and body binding limit where a captured token works, but do not stop the
+same request from being replayed:
 
 ```typescript
-// Token expires after time window
-// Token only valid for specific endpoint
-// Token includes body hash (if body present)
+// 1. Reject timestamps older than your maximum age.
+// 2. Cache a digest of each accepted token until that age elapses.
+// 3. Reject a digest already present in the cache.
+// 4. For high-value operations, require a server-issued one-time nonce.
 ```
 
 ### 5. Public Key vs Address
@@ -722,10 +801,10 @@ export default app
    - C) Both are equal
    - D) Neither
 
-3. What does the time window parameter control in `verifyAuthToken`?
+3. What does `timePad` control in the installed `verifyAuthToken`?
    - A) Token expiration time
    - B) Maximum request duration
-   - C) Allowed clock skew for timestamp validation
+   - C) Allowed future clock skew for timestamp validation
    - D) Session timeout
 
 4. Why is the request path included in the auth token?
@@ -748,10 +827,12 @@ export default app
 
 1. Bitcoin authentication eliminates passwords using cryptographic signatures
 2. BRC-77 is the modern standard, BSM is for legacy compatibility
-3. Tokens are time-bound and path-specific for security
+3. Tokens bind the request path, timestamp, and optional body hash
 4. Always use HTTPS in production
 5. Server verifies signatures without needing private keys
 6. Public keys serve as user identifiers
+7. AIP and SIGMA are on-chain authorship protocols, not HTTP token schemes
+8. Enforce token age and replay protection outside signature verification
 
 ---
 

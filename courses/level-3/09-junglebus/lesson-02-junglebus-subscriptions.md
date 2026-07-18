@@ -2,20 +2,22 @@
 
 ## What is JungleBus?
 
-JungleBus is GorillaPool's real-time transaction streaming service for Bitcoin SV. It provides instant notifications for blockchain events using Server-Sent Events (SSE), enabling developers to build responsive, real-time applications without polling.
+JungleBus is GorillaPool's transaction streaming and lookup service for Bitcoin
+SV. Public REST lookups need no API key. Streaming uses an official client and
+a subscription ID created in the JungleBus dashboard.
 
 **Key Features:**
 - Real-time transaction streaming
 - Historical replay from any block
-- Multiple subscription types
+- Dashboard-defined subscription queries
 - Free for reasonable usage
 - Production-grade reliability
 
 ## Learning Objectives
 
 After this lesson, you will:
-- Understand JungleBus API endpoints and subscription types
-- Create subscriptions for addresses, protocols, and patterns
+- Use the public REST endpoints for direct lookups
+- Stream a dashboard-defined query with a subscription ID
 - Implement connection lifecycle management
 - Handle errors and reconnection strategies
 - Optimize subscriptions for production use
@@ -23,55 +25,81 @@ After this lesson, you will:
 
 ## JungleBus API Overview
 
-**Base URL:** `https://junglebus.gorillapool.io`
+**REST base URL:** `https://junglebus.gorillapool.io/v1`
 
-**Endpoints:**
-- `/v1/subscribe/mempool` - All unconfirmed transactions
-- `/v1/subscribe/address/{address}` - Transactions for specific address
-- `/v1/subscribe/tx/{txid}` - Watch for specific transaction
-- `/v1/subscribe/block/{height}` - Transactions in specific block
-- `/v1/subscribe` - Custom subscription with query parameters
+These live endpoints do not require an API key:
 
-**Query Parameters:**
-- `?from={blockHeight}` - Start from specific block (historical replay)
-- `?to={blockHeight}` - Stop at specific block
-- `?protocol={name}` - Filter by protocol (map, bap, ord, etc.)
+- `/block_header/tip` - current block header
+- `/transaction/get/{txid}` - transaction details
+- `/address/get/{address}` - transaction references for an address
+
+Do not construct `/v1/subscribe/...` EventSource routes. For streaming, create
+the filter in the JungleBus dashboard, copy its subscription ID, and call the
+official client's `Subscribe(subscriptionId, fromBlock, ...)` method.
 
 ## Subscription Types
 
 ### 1. Mempool Subscription
 
-Monitor all unconfirmed transactions:
+Install the official client and connect with a dashboard subscription ID:
+
+```bash
+bun add @gorillapool/js-junglebus
+```
 
 ```typescript
-import { EventSource } from 'eventsource'
+import {
+  ControlMessageStatusCode,
+  JungleBusClient,
+  type Transaction
+} from '@gorillapool/js-junglebus'
 
-const source = new EventSource('https://junglebus.gorillapool.io/v1/subscribe/mempool')
+const subscriptionId = process.env.JUNGLEBUS_SUBSCRIPTION_ID
+if (!subscriptionId) throw new Error('JUNGLEBUS_SUBSCRIPTION_ID is required')
 
-source.onmessage = (event) => {
-  const data = JSON.parse(event.data)
+const tip = await fetch(
+  'https://junglebus.gorillapool.io/v1/block_header/tip'
+).then((response) => response.json() as Promise<{ height: number }>)
 
-  console.log('Mempool transaction:', {
-    id: data.id,
-    txid: data.transaction.h,
-    size: data.transaction.r.length / 2, // hex length / 2
-    timestamp: new Date(data.timestamp * 1000)
-  })
+const client = new JungleBusClient('junglebus.gorillapool.io', {
+  protocol: 'protobuf',
+  useSSL: true
+})
+
+const onTransaction = (tx: Transaction) => {
+  console.log('Mined transaction:', tx.id, tx.block_height)
 }
+
+const onMempool = (tx: Transaction) => {
+  console.log('Mempool transaction:', tx.id)
+}
+
+const subscription = await client.Subscribe(
+  subscriptionId,
+  tip.height,
+  onTransaction,
+  (status) => {
+    if (status.statusCode === ControlMessageStatusCode.BLOCK_DONE) {
+      console.log('Block complete:', status.block)
+    }
+  },
+  (error) => console.error('JungleBus error:', error),
+  onMempool
+)
+
+process.on('SIGINT', () => subscription.UnSubscribe())
 ```
 
 **Response Format:**
 ```json
 {
-  "id": "12345",
-  "transaction": {
-    "h": "abc123...",
-    "r": "0100000001..."
-  },
-  "block_height": null,
-  "block_hash": null,
-  "block_time": null,
-  "timestamp": 1704067200
+  "id": "abc123...",
+  "transaction": "0100000001...",
+  "block_height": 800000,
+  "block_hash": "def456...",
+  "block_index": 42,
+  "block_time": 1704067200,
+  "merkle_proof": "..."
 }
 ```
 
@@ -83,31 +111,19 @@ source.onmessage = (event) => {
 
 ### 2. Address Subscription
 
-Monitor transactions involving a specific address:
+Use public REST for a one-time address lookup. Use a dashboard subscription
+whose query matches the address when you need a live stream.
 
 ```typescript
 const address = '1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa'
-const url = `https://junglebus.gorillapool.io/v1/subscribe/address/${address}`
+const references = await fetch(
+  `https://junglebus.gorillapool.io/v1/address/get/${address}`
+).then((response) => {
+  if (!response.ok) throw new Error(`JungleBus returned ${response.status}`)
+  return response.json()
+})
 
-const source = new EventSource(url)
-
-source.onmessage = (event) => {
-  const data = JSON.parse(event.data)
-  const tx = Transaction.fromHex(data.transaction.r)
-
-  // Check if address received or spent
-  const received = tx.outputs.filter(out =>
-    out.script?.toAddress() === address
-  )
-  const spent = tx.inputs.filter(inp =>
-    inp.sourceTXID // Check if spending from this address
-  )
-
-  console.log(`Address ${address}:`, {
-    received: received.reduce((sum, out) => sum + out.satoshis, 0),
-    spent: spent.length
-  })
-}
+console.log('Address transaction references:', references)
 ```
 
 **Use Cases:**
@@ -121,24 +137,21 @@ source.onmessage = (event) => {
 Sync from a specific block then stream live:
 
 ```typescript
-const address = '1abc...'
 const fromBlock = 800000 // Start from block 800,000
-
-const url = `https://junglebus.gorillapool.io/v1/subscribe/address/${address}?from=${fromBlock}`
-
-const source = new EventSource(url)
 let transactionCount = 0
 
-source.onmessage = (event) => {
-  const data = JSON.parse(event.data)
+const replay = await client.Subscribe(
+  subscriptionId,
+  fromBlock,
+  (data) => {
   transactionCount++
+    console.log(`[${transactionCount}] block ${data.block_height}: ${data.id}`)
+  },
+  (status) => console.log(status.status, status.block),
+  (error) => console.error(error)
+)
 
-  const status = data.block_height
-    ? `Block ${data.block_height}`
-    : 'Mempool'
-
-  console.log(`[${transactionCount}] ${status}: ${data.transaction.h}`)
-}
+process.on('SIGINT', () => replay.UnSubscribe())
 ```
 
 **Use Cases:**
@@ -152,14 +165,14 @@ source.onmessage = (event) => {
 Filter by specific protocol patterns:
 
 ```typescript
-// Subscribe to all MAP protocol transactions
-const url = 'https://junglebus.gorillapool.io/v1/subscribe?protocol=map'
+import { Script, Transaction } from '@bsv/sdk'
 
-const source = new EventSource(url)
+// Configure a MAP query in the dashboard and use its subscription ID here.
+const mapSubscriptionId = process.env.JUNGLEBUS_MAP_SUBSCRIPTION_ID
+if (!mapSubscriptionId) throw new Error('JUNGLEBUS_MAP_SUBSCRIPTION_ID is required')
 
-source.onmessage = (event) => {
-  const data = JSON.parse(event.data)
-  const tx = Transaction.fromHex(data.transaction.r)
+await client.Subscribe(mapSubscriptionId, fromBlock, (event) => {
+  const tx = Transaction.fromHex(event.transaction)
 
   // Parse MAP data from OP_RETURN
   tx.outputs.forEach(output => {
@@ -168,7 +181,7 @@ source.onmessage = (event) => {
       console.log('MAP transaction:', parseMapData(output.script))
     }
   })
-}
+})
 
 function parseMapData(script: Script) {
   const chunks = script.chunks.slice(2) // Skip OP_FALSE OP_RETURN
@@ -201,37 +214,24 @@ Monitor for a specific transaction to be mined:
 
 ```typescript
 async function waitForConfirmation(txid: string, requiredConfs = 6): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const url = `https://junglebus.gorillapool.io/v1/subscribe/tx/${txid}`
-    const source = new EventSource(url)
+  const deadline = Date.now() + 60 * 60 * 1000
 
-    let currentConfs = 0
+  while (Date.now() < deadline) {
+    const transaction = await client.GetTransaction(txid)
+    if (transaction?.block_height) {
+      const tip = await fetch(
+        'https://junglebus.gorillapool.io/v1/block_header/tip'
+      ).then((response) => response.json() as Promise<{ height: number }>)
+      const confirmations = tip.height - transaction.block_height + 1
 
-    source.onmessage = (event) => {
-      const data = JSON.parse(event.data)
-
-      if (data.block_height) {
-        currentConfs++
-        console.log(`Confirmation ${currentConfs}/${requiredConfs}`)
-
-        if (currentConfs >= requiredConfs) {
-          source.close()
-          resolve()
-        }
-      }
+      console.log(`Confirmations ${confirmations}/${requiredConfs}`)
+      if (confirmations >= requiredConfs) return
     }
 
-    source.onerror = () => {
-      source.close()
-      reject(new Error('Connection failed'))
-    }
+    await new Promise((resolve) => setTimeout(resolve, 10_000))
+  }
 
-    // Timeout after 1 hour
-    setTimeout(() => {
-      source.close()
-      reject(new Error('Confirmation timeout'))
-    }, 3600000)
-  })
+  throw new Error('Confirmation timeout')
 }
 
 // Usage
@@ -244,97 +244,57 @@ console.log('Transaction confirmed!')
 ### Connection Handler
 
 ```typescript
+import {
+  JungleBusClient,
+  type JungleBusSubscription,
+  type Transaction as JungleBusTransaction
+} from '@gorillapool/js-junglebus'
+
 interface JungleBusConfig {
-  url: string
-  onMessage: (data: any) => void
+  subscriptionId: string
+  fromBlock: number
+  onTransaction: (data: JungleBusTransaction) => void
   onError?: (error: Error) => void
-  onConnect?: () => void
-  maxReconnects?: number
-  reconnectDelay?: number
 }
 
-class JungleBusClient {
-  private source: EventSource | null = null
-  private config: JungleBusConfig
-  private reconnectCount = 0
-  private isIntentionallyClosed = false
+class ManagedJungleBusClient {
+  private client = new JungleBusClient('junglebus.gorillapool.io', {
+    protocol: 'protobuf',
+    useSSL: true
+  })
+  private subscription: JungleBusSubscription | null = null
 
-  constructor(config: JungleBusConfig) {
-    this.config = {
-      maxReconnects: 10,
-      reconnectDelay: 5000,
-      ...config
-    }
-  }
+  constructor(private config: JungleBusConfig) {}
 
-  connect() {
-    this.isIntentionallyClosed = false
-    this.source = new EventSource(this.config.url)
-
-    this.source.onopen = () => {
-      console.log('JungleBus connected')
-      this.reconnectCount = 0
-      this.config.onConnect?.()
-    }
-
-    this.source.onmessage = (event) => {
-      try {
-        const data = JSON.parse(event.data)
-        this.config.onMessage(data)
-      } catch (error) {
-        console.error('Failed to parse message:', error)
-      }
-    }
-
-    this.source.onerror = (error) => {
-      console.error('JungleBus error:', error)
-
-      if (this.isIntentionallyClosed) {
-        return
-      }
-
-      this.reconnectCount++
-
-      if (this.reconnectCount <= this.config.maxReconnects!) {
-        console.log(`Reconnecting... (attempt ${this.reconnectCount})`)
-        setTimeout(() => this.reconnect(), this.config.reconnectDelay!)
-      } else {
-        console.error('Max reconnection attempts reached')
-        this.config.onError?.(new Error('Max reconnections exceeded'))
-      }
-    }
-  }
-
-  private reconnect() {
-    this.source?.close()
-    this.connect()
+  async connect() {
+    this.subscription = await this.client.Subscribe(
+      this.config.subscriptionId,
+      this.config.fromBlock,
+      this.config.onTransaction,
+      (status) => console.log(status.status, status.block),
+      (error) => this.config.onError?.(new Error(String(error)))
+    )
   }
 
   close() {
-    this.isIntentionallyClosed = true
-    this.source?.close()
+    this.subscription?.UnSubscribe()
+    this.subscription = null
   }
 }
 
 // Usage
-const client = new JungleBusClient({
-  url: 'https://junglebus.gorillapool.io/v1/subscribe/mempool',
-  onMessage: (data) => {
-    console.log('Transaction:', data.transaction.h)
-  },
-  onError: (error) => {
-    console.error('Fatal error:', error)
-  },
-  onConnect: () => {
-    console.log('Ready to receive transactions')
-  }
+const managedClient = new ManagedJungleBusClient({
+  subscriptionId,
+  fromBlock: tip.height,
+  onTransaction: (data) => console.log('Transaction:', data.id),
+  onError: (error) => console.error('Fatal error:', error)
 })
 
-client.connect()
+await managedClient.connect()
 
 // Graceful shutdown
 process.on('SIGINT', () => {
-  client.close()
+  managedClient.close()
   process.exit()
 })
 ```
@@ -389,15 +349,11 @@ class ExponentialBackoff {
 const backoff = new ExponentialBackoff()
 
 await backoff.execute(async () => {
-  return new Promise((resolve, reject) => {
-    const source = new EventSource('https://junglebus.gorillapool.io/v1/subscribe/mempool')
-
-    source.onopen = () => resolve(source)
-    source.onerror = () => {
-      source.close()
-      reject(new Error('Connection failed'))
-    }
-  })
+  const response = await fetch(
+    'https://junglebus.gorillapool.io/v1/block_header/tip'
+  )
+  if (!response.ok) throw new Error(`JungleBus returned ${response.status}`)
+  return response.json()
 })
 ```
 
@@ -407,15 +363,13 @@ Understanding the data structure returned by JungleBus:
 
 ```typescript
 interface JungleBusTransaction {
-  id: string // Event ID for resuming
-  transaction: {
-    h: string // Transaction hash (txid)
-    r: string // Raw transaction hex
-  }
-  block_height: number | null // null if in mempool
-  block_hash: string | null
-  block_time: number | null // Unix timestamp
-  timestamp: number // When JungleBus received it
+  id: string // Transaction ID
+  transaction: string // Raw transaction hex
+  block_height: number
+  block_hash: string
+  block_index: number
+  block_time: number
+  merkle_proof: string
 }
 
 // Parsing example
@@ -426,12 +380,12 @@ source.onmessage = (event) => {
   const isConfirmed = data.block_height !== null
 
   console.log({
-    txid: data.transaction.h,
+    txid: data.id,
     confirmed: isConfirmed,
     block: data.block_height,
     inputs: tx.inputs.length,
     outputs: tx.outputs.length,
-    size: data.transaction.r.length / 2
+    size: data.transaction.length / 2
   })
 }
 ```
@@ -451,7 +405,7 @@ class TransactionFilter {
   }
 
   matches(data: JungleBusTransaction): boolean {
-    const tx = Transaction.fromHex(data.transaction.r)
+    const tx = Transaction.fromHex(data.transaction)
 
     // Check minimum amount
     const totalOutput = tx.outputs.reduce((sum, out) => sum + out.satoshis, 0)
@@ -488,7 +442,7 @@ source.onmessage = (event) => {
   const data = JSON.parse(event.data)
 
   if (filter.matches(data)) {
-    console.log('Matched transaction:', data.transaction.h)
+    console.log('Matched transaction:', data.id)
   }
 }
 ```
@@ -533,11 +487,11 @@ function detectProtocols(tx: Transaction): string[] {
 // Usage
 source.onmessage = (event) => {
   const data = JSON.parse(event.data)
-  const tx = Transaction.fromHex(data.transaction.r)
+  const tx = Transaction.fromHex(data.transaction)
   const protocols = detectProtocols(tx)
 
   if (protocols.length > 0) {
-    console.log(`Transaction ${data.transaction.h} uses:`, protocols.join(', '))
+    console.log(`Transaction ${data.id} uses:`, protocols.join(', '))
   }
 }
 ```
@@ -547,38 +501,53 @@ source.onmessage = (event) => {
 Managing multiple JungleBus subscriptions:
 
 ```typescript
-class SubscriptionManager {
-  private subscriptions = new Map<string, JungleBusClient>()
+import {
+  JungleBusClient,
+  type JungleBusSubscription,
+  type Transaction as JungleBusTransaction
+} from '@gorillapool/js-junglebus'
 
-  subscribe(name: string, url: string, handler: (data: any) => void) {
+class SubscriptionManager {
+  private client = new JungleBusClient('junglebus.gorillapool.io', {
+    protocol: 'protobuf',
+    useSSL: true
+  })
+  private subscriptions = new Map<string, JungleBusSubscription>()
+
+  async subscribe(
+    name: string,
+    subscriptionId: string,
+    fromBlock: number,
+    handler: (data: JungleBusTransaction) => void
+  ) {
     if (this.subscriptions.has(name)) {
       throw new Error(`Subscription ${name} already exists`)
     }
 
-    const client = new JungleBusClient({
-      url,
-      onMessage: handler,
-      onError: (error) => {
+    const subscription = await this.client.Subscribe(
+      subscriptionId,
+      fromBlock,
+      handler,
+      undefined,
+      (error) => {
         console.error(`Subscription ${name} error:`, error)
         this.unsubscribe(name)
       }
-    })
-
-    client.connect()
-    this.subscriptions.set(name, client)
+    )
+    this.subscriptions.set(name, subscription)
   }
 
   unsubscribe(name: string) {
-    const client = this.subscriptions.get(name)
-    if (client) {
-      client.close()
+    const subscription = this.subscriptions.get(name)
+    if (subscription) {
+      subscription.UnSubscribe()
       this.subscriptions.delete(name)
     }
   }
 
   unsubscribeAll() {
-    for (const [name, client] of this.subscriptions) {
-      client.close()
+    for (const subscription of this.subscriptions.values()) {
+      subscription.UnSubscribe()
     }
     this.subscriptions.clear()
   }
@@ -591,14 +560,12 @@ class SubscriptionManager {
 // Usage
 const manager = new SubscriptionManager()
 
-// Subscribe to mempool
-manager.subscribe('mempool', 'https://junglebus.gorillapool.io/v1/subscribe/mempool', (data) => {
-  console.log('Mempool:', data.transaction.h)
+await manager.subscribe('map', process.env.JUNGLEBUS_MAP_SUBSCRIPTION_ID!, 800000, (data) => {
+  console.log('MAP transaction:', data.id)
 })
 
-// Subscribe to specific address
-manager.subscribe('wallet', 'https://junglebus.gorillapool.io/v1/subscribe/address/1abc...', (data) => {
-  console.log('Wallet transaction:', data.transaction.h)
+await manager.subscribe('wallet', process.env.JUNGLEBUS_WALLET_SUBSCRIPTION_ID!, 800000, (data) => {
+  console.log('Wallet transaction:', data.id)
 })
 
 // Cleanup
@@ -612,13 +579,25 @@ process.on('SIGINT', () => {
 
 ### Connection Sharing
 
-When monitoring multiple addresses, use a single mempool subscription:
+When monitoring multiple addresses covered by one dashboard query, share one
+client subscription and filter locally:
 
 ```typescript
+import {
+  JungleBusClient,
+  type JungleBusSubscription,
+  type Transaction as JungleBusTransaction
+} from '@gorillapool/js-junglebus'
+import { Transaction } from '@bsv/sdk'
+
 class AddressWatcher {
   private addresses = new Set<string>()
   private handlers = new Map<string, Set<Function>>()
-  private source: EventSource | null = null
+  private client = new JungleBusClient('junglebus.gorillapool.io', {
+    protocol: 'protobuf',
+    useSSL: true
+  })
+  private subscription: JungleBusSubscription | null = null
 
   addAddress(address: string, handler: (data: any) => void) {
     this.addresses.add(address)
@@ -628,17 +607,20 @@ class AddressWatcher {
     }
     this.handlers.get(address)!.add(handler)
 
-    if (!this.source) {
-      this.startWatching()
+    if (!this.subscription) {
+      void this.startWatching()
     }
   }
 
-  private startWatching() {
-    this.source = new EventSource('https://junglebus.gorillapool.io/v1/subscribe/mempool')
+  private async startWatching() {
+    const subscriptionId = process.env.JUNGLEBUS_SUBSCRIPTION_ID
+    if (!subscriptionId) throw new Error('JUNGLEBUS_SUBSCRIPTION_ID is required')
+    const tip = await fetch(
+      'https://junglebus.gorillapool.io/v1/block_header/tip'
+    ).then((response) => response.json() as Promise<{ height: number }>)
 
-    this.source.onmessage = (event) => {
-      const data = JSON.parse(event.data)
-      const tx = Transaction.fromHex(data.transaction.r)
+    const handle = (data: JungleBusTransaction) => {
+      const tx = Transaction.fromHex(data.transaction)
 
       // Check if transaction involves any watched addresses
       for (const output of tx.outputs) {
@@ -648,6 +630,15 @@ class AddressWatcher {
         }
       }
     }
+
+    this.subscription = await this.client.Subscribe(
+      subscriptionId,
+      tip.height,
+      handle,
+      undefined,
+      (error) => console.error(error),
+      handle
+    )
   }
 
   removeAddress(address: string) {
@@ -655,8 +646,8 @@ class AddressWatcher {
     this.handlers.delete(address)
 
     if (this.addresses.size === 0) {
-      this.source?.close()
-      this.source = null
+      this.subscription?.UnSubscribe()
+      this.subscription = null
     }
   }
 }
@@ -755,4 +746,4 @@ Replay transactions from block 800,000 to current and build a transaction index.
 - [JungleBus Documentation](https://junglebus.gorillapool.io/)
 - [GorillaPool Services](https://gorilla.gorillapool.io/)
 - [@bsv/sdk Documentation](https://docs.bsvblockchain.org/)
-- [EventSource Polyfill](https://www.npmjs.com/package/eventsource)
+- [`@gorillapool/js-junglebus`](https://www.npmjs.com/package/@gorillapool/js-junglebus)

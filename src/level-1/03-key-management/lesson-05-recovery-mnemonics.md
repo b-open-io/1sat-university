@@ -97,7 +97,7 @@ const mnemonic24 = Mnemonic.fromRandom(256)
 console.log('24 words:', mnemonic24.toString())
 
 // Get the individual words
-const words = mnemonic12.toWords()
+const words = mnemonic12.toString().split(' ')
 console.log('Word array:', words)
 // ['witch', 'collapse', 'practice', ...]
 ```
@@ -114,7 +114,7 @@ const mnemonic = Mnemonic.fromString(
 
 // From word array
 const words = ['abandon', 'abandon', 'abandon', /* ... */ 'about']
-const mnemonicFromWords = Mnemonic.fromWords(words)
+const mnemonicFromWords = Mnemonic.fromString(words.join(' '))
 
 // Validate mnemonic
 const isValid = mnemonic.isValid()
@@ -124,7 +124,7 @@ console.log('Valid mnemonic:', isValid) // true
 ### Converting Mnemonic to Seed
 
 ```typescript
-import { Mnemonic, HD } from '@bsv/sdk'
+import { Mnemonic, HD, Utils } from '@bsv/sdk'
 
 const mnemonic = Mnemonic.fromString(
   'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about'
@@ -132,11 +132,11 @@ const mnemonic = Mnemonic.fromString(
 
 // Option 1: Direct conversion to seed (64 bytes)
 const seed = mnemonic.toSeed()
-console.log('Seed:', Buffer.from(seed).toString('hex'))
+console.log('Seed:', Utils.toHex(seed))
 
-// Option 2: Create HD wallet directly from mnemonic
-const masterKey = HD.fromMnemonic(mnemonic.toString())
-console.log('Master key:', masterKey.toExtendedPrivateKey())
+// Option 2: Create an HD wallet from the seed
+const masterKey = HD.fromSeed(seed)
+console.log('Master key:', masterKey.toString())
 
 // The seed is derived using PBKDF2:
 // Seed = PBKDF2(mnemonic, "mnemonic" + passphrase, 2048 iterations, HMAC-SHA512)
@@ -204,12 +204,12 @@ async function recoverWallet(mnemonicPhrase: string, passphrase?: string) {
   console.log(' Seed generated')
 
   // Step 3: Create HD master key
-  const masterKey = HD.fromMnemonic(mnemonicPhrase, passphrase)
+  const masterKey = HD.fromSeed(seed)
   console.log(' Master key derived')
 
   // Step 4: Derive standard paths
-  const firstAddress = masterKey.derivePath("m/44'/0'/0'/0/0")
-  const secondAddress = masterKey.derivePath("m/44'/0'/0'/0/1")
+  const firstAddress = masterKey.derive("m/44'/0'/0'/0/0")
+  const secondAddress = masterKey.derive("m/44'/0'/0'/0/1")
 
   console.log('\n=== Recovered Addresses ===')
   console.log('First address:', firstAddress.privKey?.toPublicKey().toAddress())
@@ -246,7 +246,7 @@ async function scanForAddresses(
 
   while (consecutiveUnused < gapLimit) {
     // Derive address
-    const key = masterKey.derivePath(`m/44'/0'/0'/0/${index}`)
+    const key = masterKey.derive(`m/44'/0'/0'/0/${index}`)
     const address = key.privKey?.toPublicKey().toAddress()
 
     if (!address) {
@@ -283,7 +283,7 @@ async function checkAddressUsage(address: string): Promise<boolean> {
 
 // Usage
 const mnemonic = 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about'
-const masterKey = HD.fromMnemonic(mnemonic)
+const masterKey = HD.fromSeed(Mnemonic.fromString(mnemonic).toSeed())
 const addresses = await scanForAddresses(masterKey, 20)
 console.log('Found addresses:', addresses)
 ```
@@ -305,7 +305,7 @@ class WalletRecovery {
     }
 
     this.mnemonic = mnemonicPhrase
-    this.masterKey = HD.fromMnemonic(mnemonicPhrase, passphrase)
+    this.masterKey = HD.fromSeed(mnemonic.toSeed(passphrase))
   }
 
   /**
@@ -317,7 +317,7 @@ class WalletRecovery {
     publicKey: string
     address: string
   } {
-    const key = this.masterKey.derivePath(path)
+    const key = this.masterKey.derive(path)
 
     if (!key.privKey || !key.pubKey) {
       throw new Error('Failed to derive key')
@@ -326,7 +326,7 @@ class WalletRecovery {
     return {
       path,
       privateKey: key.privKey.toWif(),
-      publicKey: key.pubKey.toHex(),
+      publicKey: key.pubKey.toDER('hex'),
       address: key.pubKey.toAddress()
     }
   }
@@ -343,7 +343,7 @@ class WalletRecovery {
 
     for (let i = 0; i < count; i++) {
       const path = `m/44'/0'/0'/0/${i}`
-      const key = this.masterKey.derivePath(path)
+      const key = this.masterKey.derive(path)
 
       if (key.privKey) {
         addresses.push({
@@ -374,7 +374,7 @@ class WalletRecovery {
   exportRecoveryInfo() {
     return {
       mnemonic: this.mnemonic,
-      masterXpub: this.masterKey.toExtendedPublicKey(),
+      masterXpub: this.masterKey.toPublic().toString(),
       standardAddresses: this.recoverStandardAddresses(5),
       bapIdentity: this.recoverBapIdentity()
     }
@@ -519,7 +519,7 @@ if (rotation.needsRotation(90)) {
 ### HD Wallet Key Rotation
 
 ```typescript
-import { HD } from '@bsv/sdk'
+import { HD, Mnemonic } from '@bsv/sdk'
 
 /**
  * HD wallet rotation: use next account
@@ -529,7 +529,7 @@ class HDRotation {
   private currentAccount: number
 
   constructor(mnemonic: string) {
-    this.masterKey = HD.fromMnemonic(mnemonic)
+    this.masterKey = HD.fromSeed(Mnemonic.fromString(mnemonic).toSeed())
     this.currentAccount = 0
   }
 
@@ -559,7 +559,7 @@ class HDRotation {
    * Get current receiving address
    */
   getCurrentAddress(): string {
-    const key = this.masterKey.derivePath(
+    const key = this.masterKey.derive(
       `m/44'/0'/${this.currentAccount}'/0/0`
     )
     return key.privKey?.toPublicKey().toAddress() || ''
@@ -572,7 +572,7 @@ class HDRotation {
     const addresses: string[] = []
 
     for (let i = 0; i <= this.currentAccount; i++) {
-      const key = this.masterKey.derivePath(`m/44'/0'/${i}'/0/0`)
+      const key = this.masterKey.derive(`m/44'/0'/${i}'/0/0`)
       const address = key.privKey?.toPublicKey().toAddress()
       if (address) {
         addresses.push(address)
@@ -644,7 +644,7 @@ class MultisigSetup {
    * Export public keys for multisig address creation
    */
   getPublicKeys(): string[] {
-    return this.keys.map(key => key.toPublicKey().toHex())
+    return this.keys.map(key => key.toPublicKey().toDER('hex') as string)
   }
 
   /**
@@ -658,7 +658,7 @@ class MultisigSetup {
     return this.keys.map((key, index) => ({
       keyIndex: index,
       privateKeyWif: key.toWif(),
-      publicKey: key.toPublicKey().toHex()
+      publicKey: key.toPublicKey().toDER('hex') as string
     }))
   }
 
@@ -718,12 +718,12 @@ class RecoverySystem {
   } {
     const entropy = wordCount === 12 ? 128 : 256
     const mnemonic = Mnemonic.fromRandom(entropy)
-    const masterKey = HD.fromMnemonic(mnemonic.toString())
+    const masterKey = HD.fromSeed(mnemonic.toSeed())
 
     // Generate first 5 addresses
     const addresses: string[] = []
     for (let i = 0; i < 5; i++) {
-      const key = masterKey.derivePath(`m/44'/0'/0'/0/${i}`)
+      const key = masterKey.derive(`m/44'/0'/0'/0/${i}`)
       const address = key.privKey?.toPublicKey().toAddress()
       if (address) addresses.push(address)
     }
@@ -740,11 +740,11 @@ class RecoverySystem {
    */
   static testRecovery(mnemonic: string, expectedAddresses: string[]): boolean {
     try {
-      const masterKey = HD.fromMnemonic(mnemonic)
+      const masterKey = HD.fromSeed(Mnemonic.fromString(mnemonic).toSeed())
 
       // Verify each expected address
       for (let i = 0; i < expectedAddresses.length; i++) {
-        const key = masterKey.derivePath(`m/44'/0'/0'/0/${i}`)
+        const key = masterKey.derive(`m/44'/0'/0'/0/${i}`)
         const address = key.privKey?.toPublicKey().toAddress()
 
         if (address !== expectedAddresses[i]) {
@@ -765,8 +765,8 @@ class RecoverySystem {
    * Generate recovery sheet (to print)
    */
   static generateRecoverySheet(mnemonic: string): string {
-    const masterKey = HD.fromMnemonic(mnemonic)
-    const firstAddress = masterKey.derivePath("m/44'/0'/0'/0/0")
+    const masterKey = HD.fromSeed(Mnemonic.fromString(mnemonic).toSeed())
+    const firstAddress = masterKey.derive("m/44'/0'/0'/0/0")
       .privKey?.toPublicKey().toAddress()
 
     return `

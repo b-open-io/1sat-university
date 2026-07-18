@@ -19,8 +19,10 @@ Module overview with learning objectives, lesson structure, workshops, and resou
 Introduction to Bitcoin message signing and verification.
 
 **Topics Covered:**
-- BSM (Bitcoin Signed Message) legacy protocol
-- BRC-77 modern signing standard
+- BSM (Bitcoin Signed Message) framing
+- BRC-77 request authentication
+- AIP author signatures on BitCom/OP_RETURN data
+- SIGMA transaction-input-bound script authorship
 - Client-side token generation with bitcoin-auth
 - Server-side signature verification
 - Security considerations and best practices
@@ -104,16 +106,17 @@ Production-grade security implementation.
 ## Technical Decisions
 
 ### Library Choices
-- **bitcoin-auth**: Core authentication library (BRC-77 and BSM support)
+- **bitcoin-auth**: WIF-based authentication library (BRC-77 and BSM support)
+- **@1sat/actions**: Wallet-backed `getAuthToken` and `signBsm` actions
 - **@bsv/sdk**: Bitcoin SV SDK for cryptography
 - **jose**: Industry-standard JWT library
 - **Hono**: Modern web framework for examples
 - **Next.js**: React framework for client-side examples
 
 ### Authentication Scheme
-- **Primary**: BRC-77 (modern standard using SignedMessage.sign())
-- **Secondary**: BSM (legacy compatibility)
-- **Rationale**: BRC-77 aligns with other BSV protocols and is the recommended standard
+- **Primary HTTP path**: BRC-77 request-bound tokens
+- **Secondary HTTP path**: BSM tokens for compatible services
+- **Separate on-chain paths**: AIP and SIGMA are authorship protocols, not HTTP token schemes
 
 ### Session Pattern
 - **Short-lived access tokens** (15 minutes)
@@ -187,7 +190,9 @@ Production-grade security implementation.
 
 ### Issue 1: Clock Skew
 **Risk**: Medium - Systems with incorrect time may fail auth
-**Mitigation**: 5-minute time window recommended, document NTP requirements
+**Mitigation**: Enforce maximum token age in middleware, allow only bounded
+future clock skew, use NTP, and add a replay cache or one-time challenge for
+state-changing requests.
 
 ### Issue 2: Token Storage in Browser
 **Risk**: Medium - XSS attacks can steal tokens from localStorage

@@ -534,15 +534,16 @@ How are transaction fees calculated?
 
 A) Fixed per transaction
 B) Based on transaction value
-C) Transaction size (bytes) × fee rate (sats/byte)
+C) `ceil(transaction bytes × satoshis per kilobyte / 1000)`
 D) Random based on network congestion
 
 <details>
 <summary>Show Answer</summary>
 
-**Answer: C** - Transaction size (bytes) × fee rate (sats/byte)
+**Answer: C** - `ceil(transaction bytes × satoshis per kilobyte / 1000)`
 
-Fees are based on transaction size, not value. Typical BSV rate: 50-100 sats/KB.
+Fees are based on transaction size, not transaction value. Use the rate
+accepted by the wallet, broadcaster, or miner.
 </details>
 
 ---

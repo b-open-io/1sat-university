@@ -1,12 +1,10 @@
-# Lesson 7.6: ORDFS Gateway
+# Lesson 3.6: ORDFS Gateway
 
 ## Learning Objectives
 
 - Understand ORDFS as the HTTP gateway for on-chain content
-- Master ORDFS URL structure and API patterns
-- Use query parameters for content manipulation (size, format, thumbnail)
-- Implement sequence versioning for updatable inscriptions
-- Navigate directory-based inscriptions (ord-fs/json)
+- Use the verified direct-content, recursive-content, preview, and block routes
+- Create `ord-fs/json` manifests with wallet-native inscription actions
 - Build recursive inscriptions that compose multiple ordinals
 - Create production applications using ORDFS
 - Optimize caching and performance for ORDFS-powered apps
@@ -29,9 +27,8 @@ ORDFS provides:
 - Standard HTTP/HTTPS access
 - Browser-compatible URLs
 - Proper content-type headers
-- Built-in caching and CDN support
-- Directory navigation
-- Version tracking
+- Immutable-cache response headers
+- Recursive inscription references
 
 ### Key Features
 
@@ -41,13 +38,11 @@ ORDFS provides:
 │  https://ordfs.network                  │
 ├─────────────────────────────────────────┤
 │ • Direct content access                 │
-│ • Metadata extraction                   │
-│ • Sequence versioning                   │
-│ • Directory navigation                  │
+│ • Recursive /content references         │
 │ • Recursive references                  │
 │ • Custom domain mapping (DNS)           │
-│ • Merkle proof generation               │
-│ • Streaming large content               │
+│ • HTML preview                          │
+│ • Basic BSV block-header routes         │
 └─────────────────────────────────────────┘
 ```
 
@@ -65,70 +60,58 @@ const url = `https://ordfs.network/${txid}_${vout}`;
 const imageUrl = 'https://ordfs.network/abc123def456...789_0';
 ```
 
-**Outpoint Formats** (all equivalent):
+**Pointer formats**:
 
 | Format | Example | Use Case |
 |--------|---------|----------|
 | Underscore | `abc123..._0` | Recommended |
-| Period | `abc123....0` | Alternative |
 | Txid only | `abc123...` | Defaults to vout 0 |
 
-### Content Endpoint with Options
+### Recursive Content Endpoint
 
-For advanced control, use the `/content/` endpoint:
+Use `/content/` from HTML, CSS, or JavaScript inscriptions that reference another inscription:
 
 ```typescript
-// Full format
-const url = `/content/{pointer}[:{sequence}][/{filepath}]`;
-
-// Examples
 const basic = '/content/abc123..._0';
-const versioned = '/content/abc123..._0:5'; // Sequence 5
-const file = '/content/abc123..._0/index.html'; // From directory
 ```
 
 ### Response Headers
 
-ORDFS includes metadata in HTTP headers:
+The current server returns standard content headers. It does not promise origin, MAP, sequence, or parent metadata headers:
 
 ```typescript
 async function inspectInscription(outpoint: string) {
   const response = await fetch(`https://ordfs.network/content/${outpoint}`);
 
-  const metadata = {
-    outpoint: response.headers.get('X-Outpoint'),
-    origin: response.headers.get('X-Origin'),
-    sequence: response.headers.get('X-Ord-Seq'),
-    map: JSON.parse(response.headers.get('X-Map') || '{}'),
-    parent: response.headers.get('X-Parent'),
-    contentType: response.headers.get('Content-Type')
-  };
-
-  return metadata;
+  return {
+    contentType: response.headers.get('Content-Type'),
+    contentLength: response.headers.get('Content-Length'),
+    cacheControl: response.headers.get('Cache-Control')
+  }
 }
 ```
 
-## Query Parameters
+## Unsupported Legacy Query Patterns
 
-ORDFS supports powerful query parameters for content manipulation and metadata access.
+The live server strips query parameters from inscription pointer requests. The patterns in this section appeared in older ORDFS material but are not part of the current public route contract. They are shown so you can recognize and remove them during migration.
 
-### Available Parameters
+### Parameters not exposed by the current server
 
 | Parameter | Default | Description |
 |-----------|---------|-------------|
-| `content` | true | Include content data |
-| `map` | false | Include MAP metadata |
-| `out` | false | Include raw output (base64) |
-| `parent` | false | Include parent reference |
-| `raw` | - | Return directory JSON |
+| `content` | Not supported | Use a separate indexer/service for metadata |
+| `map` | Not supported | Parse indexed MAP data instead |
+| `out` | Not supported | Fetch transaction data from a transaction service |
+| `parent` | Not supported | Parse the inscription or indexed parent field |
+| `raw` | Not a `/content` API | A deployment may use it for custom-domain handling only |
 
-### Metadata-Only Requests
+### Unsupported metadata-only request
 
 ```typescript
 // Get metadata without downloading content
 async function getMetadataOnly(outpoint: string) {
   const response = await fetch(
-    `https://ordfs.network/content/${outpoint}?content=false&map=true`
+    `https://legacy-ordfs.example/content/${outpoint}?content=false&map=true`
   );
 
   const mapData = response.headers.get('X-Map');
@@ -143,13 +126,13 @@ async function getMetadataOnly(outpoint: string) {
 }
 ```
 
-### Including Parent Information
+### Unsupported parent-header request
 
 ```typescript
 // Get parent inscription reference
 async function getWithParent(outpoint: string) {
   const response = await fetch(
-    `https://ordfs.network/content/${outpoint}?parent=true`
+    `https://legacy-ordfs.example/content/${outpoint}?parent=true`
   );
 
   const parentOutpoint = response.headers.get('X-Parent');
@@ -165,13 +148,13 @@ async function getWithParent(outpoint: string) {
 }
 ```
 
-### Raw Output Access
+### Unsupported raw-output request
 
 ```typescript
 // Get base64 encoded raw script output
 async function getRawOutput(outpoint: string) {
   const response = await fetch(
-    `https://ordfs.network/content/${outpoint}?out=true`
+    `https://legacy-ordfs.example/content/${outpoint}?out=true`
   );
 
   const data = await response.json();
@@ -184,13 +167,13 @@ async function getRawOutput(outpoint: string) {
 }
 ```
 
-## Sequence Versioning
+## Sequence Examples from Older Deployments
 
-One of ORDFS's most powerful features is tracking inscription updates through sequence numbers.
+The live route parser accepts a 64-character txid with an optional `_vout`; it does not accept `:sequence`. The following snippets are non-runnable historical examples and must not be used against `ordfs.network`.
 
 ### Understanding Sequences
 
-When you create an inscription, it starts at sequence 0 (the origin). Each subsequent transaction that spends that UTXO creates a new sequence:
+Some older indexers modeled an origin as sequence 0 and later spends as increasing sequence values:
 
 ```
 Origin Inscription (Sequence 0)
@@ -211,7 +194,7 @@ const latest1 = '/content/abc123..._0'; // Implicit latest
 const latest2 = '/content/abc123..._0:-1'; // Explicit latest
 
 async function getLatestVersion(origin: string) {
-  const response = await fetch(`https://ordfs.network/content/${origin}`);
+  const response = await fetch(`https://legacy-ordfs.example/content/${origin}`);
 
   const currentSeq = parseInt(response.headers.get('X-Ord-Seq') || '0');
   const currentOutpoint = response.headers.get('X-Outpoint');
@@ -238,13 +221,13 @@ const version5 = '/content/abc123..._0:5'; // 5th update
 async function compareVersions(origin: string) {
   // Get original
   const v0Response = await fetch(
-    `https://ordfs.network/content/${origin}:0`
+    `https://legacy-ordfs.example/content/${origin}:0`
   );
   const original = await v0Response.text();
 
   // Get latest
   const latestResponse = await fetch(
-    `https://ordfs.network/content/${origin}`
+    `https://legacy-ordfs.example/content/${origin}`
   );
   const latest = await latestResponse.text();
   const latestSeq = latestResponse.headers.get('X-Ord-Seq');
@@ -273,7 +256,7 @@ interface ProfileUpdate {
 
 async function getProfile(originOutpoint: string): Promise<ProfileUpdate> {
   const response = await fetch(
-    `https://ordfs.network/content/${originOutpoint}`
+    `https://legacy-ordfs.example/content/${originOutpoint}`
   );
 
   const profile = await response.json();
@@ -293,7 +276,7 @@ async function watchForUpdates(
 
   setInterval(async () => {
     const response = await fetch(
-      `https://ordfs.network/content/${originOutpoint}`
+      `https://legacy-ordfs.example/content/${originOutpoint}`
     );
 
     const currentSeq = parseInt(response.headers.get('X-Ord-Seq') || '0');
@@ -329,8 +312,46 @@ Directory inscriptions use the `ord-fs/json` content type to create file system 
 
 ### Creating a Directory
 
+The current wallet-native action builds the file outputs, nested manifests, relative `_vout` references, root MAP, and optional authorship signature in one publish:
+
 ```typescript
-import { createOrdinals, oneSatBroadcaster } from 'js-1sat-ord';
+import { createContext, deployOrdfsDir } from '@1sat/actions'
+
+const ctx = createContext(wallet, { chain: 'main' })
+const result = await deployOrdfsDir.execute(ctx, {
+  files: [
+    {
+      path: 'index.html',
+      base64Content: Buffer.from('<h1>Hello</h1>').toString('base64'),
+      contentType: 'text/html'
+    },
+    {
+      path: 'assets/app.js',
+      base64Content: Buffer.from('console.log("hello")').toString('base64'),
+      contentType: 'application/javascript'
+    }
+  ],
+  map: { app: 'ordinal-course', type: 'website', name: 'Hello site' },
+  writeMode: 'inscription',
+  sign: true
+})
+
+if (result.error) throw new Error(result.error)
+console.log('Root manifest:', result.origins?.[result.manifestVout!])
+```
+
+`writeMode: 'inscription'` creates ownable one-satoshi outputs and uses SIGMA when signed. `writeMode: 'b'` creates zero-satoshi B-protocol data outputs and uses AIP when signed. Signed publishing requires a published BAP identity (`1sat identity create`); pass `sign: false` for an unsigned directory.
+
+### Legacy manual directory construction
+
+The next block is a legacy `js-1sat-ord` migration example. New code should use `deployOrdfsDir`, which prevents manifest/output-index mismatches.
+
+```typescript
+import {
+  createOrdinals,
+  fetchPayUtxos,
+  oneSatBroadcaster
+} from 'js-1sat-ord';
 import { PrivateKey } from '@bsv/sdk';
 
 async function createWebAppDirectory(
@@ -423,53 +444,51 @@ async function createFileInscription(
 
 ### Accessing Directory Files
 
+The current public gateway's verified route accepts one txid or `txid_vout` pointer, not an additional filepath. Fetch the root manifest or a known file origin directly. Directory path traversal is a capability of compatible ORDFS deployments, not a documented `ordfs.network` route.
+
 ```typescript
 // Access specific files from directory
 const dirOutpoint = 'abc123..._0';
 
-// Access index.html (default)
-const indexUrl = `https://ordfs.network/content/${dirOutpoint}`;
+// Fetch the root ord-fs/json manifest
+const manifestUrl = `https://ordfs.network/${dirOutpoint}`;
 
-// Access specific file
-const styleUrl = `https://ordfs.network/content/${dirOutpoint}/style.css`;
-const scriptUrl = `https://ordfs.network/content/${dirOutpoint}/app.js`;
-
-// Get raw directory structure
-const rawUrl = `https://ordfs.network/content/${dirOutpoint}?raw`;
+// Fetch a file when its origin is known
+const fileUrl = `https://ordfs.network/${fileOutpoint}`;
 ```
 
-### SPA Routing Support
+### Deployment-specific SPA routing
 
-ORDFS supports Single Page Application routing by falling back to `index.html` for unknown paths:
+The following URLs are non-runnable examples of optional path traversal. Do not assume the public gateway falls back to `index.html`:
 
 ```typescript
-// All these return index.html for client-side routing
+// Optional deployment behavior, not supported by the verified live routes
 const routes = [
-  `https://ordfs.network/content/${dirOutpoint}/`,
-  `https://ordfs.network/content/${dirOutpoint}/about`,
-  `https://ordfs.network/content/${dirOutpoint}/profile/123`,
-  `https://ordfs.network/content/${dirOutpoint}/unknown/nested/path`
+  `https://your-ordfs.example/content/${dirOutpoint}/`,
+  `https://your-ordfs.example/content/${dirOutpoint}/about`
 ];
 
-// Only files explicitly in directory return actual files
-const actualFile = `https://ordfs.network/content/${dirOutpoint}/style.css`;
+const actualFile = `https://your-ordfs.example/content/${dirOutpoint}/style.css`;
 ```
 
 ### Fetching Directory Structure
 
 ```typescript
 async function getDirectoryListing(dirOutpoint: string) {
-  const response = await fetch(
-    `https://ordfs.network/content/${dirOutpoint}?raw`
-  );
+  const response = await fetch(`https://ordfs.network/${dirOutpoint}`);
 
   const directory = await response.json();
+  const [txid] = dirOutpoint.split('_');
 
   // Process directory entries
   const files = Object.entries(directory).map(([path, outpoint]) => ({
     path,
-    outpoint: String(outpoint).replace('ord://', ''),
-    url: `https://ordfs.network/content/${dirOutpoint}/${path}`
+    outpoint: String(outpoint).startsWith('_')
+      ? `${txid}${String(outpoint)}`
+      : String(outpoint).replace('ord://', ''),
+    url: String(outpoint).startsWith('_')
+      ? `https://ordfs.network/${txid}${String(outpoint)}`
+      : `https://ordfs.network/${String(outpoint).replace('ord://', '')}`
   }));
 
   return files;
@@ -688,27 +707,9 @@ interface GalleryProps {
 }
 
 function OrdinalGallery({ inscriptionOrigins }: GalleryProps) {
-  const [metadata, setMetadata] = React.useState<Map<string, any>>(new Map());
-
-  React.useEffect(() => {
-    // Fetch metadata for all inscriptions
-    inscriptionOrigins.forEach(async (origin) => {
-      const response = await fetch(
-        `https://ordfs.network/content/${origin}?content=false&map=true`
-      );
-
-      const mapData = response.headers.get('X-Map');
-      const meta = JSON.parse(mapData || '{}');
-
-      setMetadata(prev => new Map(prev).set(origin, meta));
-    });
-  }, [inscriptionOrigins]);
-
   return (
     <div className="grid grid-cols-3 gap-4">
       {inscriptionOrigins.map(origin => {
-        const meta = metadata.get(origin) || {};
-
         return (
           <div key={origin} className="border rounded-lg overflow-hidden">
             <img
@@ -732,7 +733,7 @@ function OrdinalGallery({ inscriptionOrigins }: GalleryProps) {
 }
 ```
 
-### Profile Viewer with Updates
+### Immutable JSON Profile Viewer
 
 ```typescript
 interface Profile {
@@ -747,7 +748,6 @@ interface Profile {
 
 function ProfileViewer({ originOutpoint }: { originOutpoint: string }) {
   const [profile, setProfile] = React.useState<Profile | null>(null);
-  const [version, setVersion] = React.useState(0);
   const [loading, setLoading] = React.useState(true);
 
   const loadProfile = async () => {
@@ -758,11 +758,7 @@ function ProfileViewer({ originOutpoint }: { originOutpoint: string }) {
         `https://ordfs.network/content/${originOutpoint}`
       );
 
-      const profileData = await response.json();
-      const seq = parseInt(response.headers.get('X-Ord-Seq') || '0');
-
-      setProfile(profileData);
-      setVersion(seq);
+      setProfile(await response.json());
     } catch (error) {
       console.error('Failed to load profile:', error);
     } finally {
@@ -773,9 +769,6 @@ function ProfileViewer({ originOutpoint }: { originOutpoint: string }) {
   React.useEffect(() => {
     loadProfile();
 
-    // Check for updates every minute
-    const interval = setInterval(loadProfile, 60000);
-    return () => clearInterval(interval);
   }, [originOutpoint]);
 
   if (loading) return <div>Loading profile...</div>;
@@ -807,7 +800,7 @@ function ProfileViewer({ originOutpoint }: { originOutpoint: string }) {
           </div>
 
           <div className="text-xs text-gray-500 mt-4">
-            Version: {version} | Origin: {originOutpoint.slice(0, 12)}...
+            Origin: {originOutpoint.slice(0, 12)}...
           </div>
         </div>
       </div>
@@ -822,12 +815,10 @@ function ProfileViewer({ originOutpoint }: { originOutpoint: string }) {
 interface DirectoryEntry {
   path: string;
   outpoint: string;
-  type: 'file' | 'directory';
 }
 
 function ContentBrowser({ rootOutpoint }: { rootOutpoint: string }) {
   const [entries, setEntries] = React.useState<DirectoryEntry[]>([]);
-  const [currentPath, setCurrentPath] = React.useState('/');
   const [content, setContent] = React.useState<string | null>(null);
 
   React.useEffect(() => {
@@ -836,16 +827,16 @@ function ContentBrowser({ rootOutpoint }: { rootOutpoint: string }) {
 
   const loadDirectory = async (outpoint: string) => {
     try {
-      const response = await fetch(
-        `https://ordfs.network/content/${outpoint}?raw`
-      );
+      const response = await fetch(`https://ordfs.network/${outpoint}`);
 
       const directory = await response.json();
+      const [txid] = outpoint.split('_');
 
       const dirEntries = Object.entries(directory).map(([path, ref]) => ({
         path,
-        outpoint: String(ref).replace('ord://', ''),
-        type: 'file' as const
+        outpoint: String(ref).startsWith('_')
+          ? `${txid}${String(ref)}`
+          : String(ref).replace('ord://', '')
       }));
 
       setEntries(dirEntries);
@@ -903,18 +894,15 @@ ORDFS uses intelligent caching based on content mutability:
 
 | Request Type | Cache TTL | Reason |
 |--------------|-----------|---------|
-| Specific sequence (`:N`) | 30 days | Immutable content |
-| Latest sequence (default) | 60 seconds | May be updated |
-| Block headers (depth 100+) | 30 days | Confirmed blocks |
-| Block headers (depth 4-99) | 1 hour | Recently mined |
-| Block tip | No cache | Current state |
+| Inscription pointer | `public, immutable, max-age=31536000` | The outpoint identifies immutable content |
+| Preview | Deployment-controlled | Preview content is not an inscription |
+| Block routes | Deployment-controlled | Chain-tip data changes |
 
 ### Optimizing for Performance
 
 ```typescript
-// 1. Use specific sequences for immutable content
-const immutableUrl = `https://ordfs.network/content/${origin}:0`;
-// Long cache, fast subsequent loads
+// A specific inscription outpoint is immutable
+const immutableUrl = `https://ordfs.network/${origin}`;
 
 // 2. Use latest for dynamic content, but cache client-side
 async function getCachedProfile(origin: string) {
@@ -975,13 +963,9 @@ function LazyGallery({ origins }: { origins: string[] }) {
 ```typescript
 // Load low-res preview, then high-res content
 async function progressiveLoad(origin: string) {
-  // Step 1: Show metadata immediately
-  const metaResponse = await fetch(
-    `https://ordfs.network/content/${origin}?content=false&map=true`
-  );
-  const mapData = JSON.parse(metaResponse.headers.get('X-Map') || '{}');
-
-  showPreview(mapData);
+  // Metadata comes from a separately documented indexer/service.
+  const mapData = await metadataService.getOrdinal(origin)
+  showPreview(mapData)
 
   // Step 2: Load thumbnail if available
   if (mapData.thumbnail) {
@@ -1007,56 +991,25 @@ Test HTML inscriptions before broadcasting:
 ```typescript
 // Preview HTML without inscribing
 async function previewHtml(htmlContent: string) {
-  // Method 1: Base64 URL
   const base64 = btoa(htmlContent);
   const previewUrl = `https://ordfs.network/preview/${base64}`;
 
   window.open(previewUrl, '_blank');
-
-  // Method 2: POST request
-  const response = await fetch('https://ordfs.network/preview', {
-    method: 'POST',
-    headers: { 'Content-Type': 'text/html' },
-    body: htmlContent
-  });
-
-  const previewHtml = await response.text();
-
-  return previewHtml;
 }
 ```
 
-### Metadata-Only Endpoint
+### Metadata Lookups
 
-Efficiently fetch metadata without content:
-
-```typescript
-async function getMetadata(outpoint: string) {
-  const response = await fetch(
-    `https://ordfs.network/v2/metadata/${outpoint}`
-  );
-
-  const metadata = await response.json();
-
-  return {
-    origin: metadata.origin,
-    sequence: metadata.num,
-    contentType: metadata.content_type,
-    size: metadata.size,
-    map: metadata.map,
-    parent: metadata.parent
-  };
-}
-```
+The live gateway does not document a `/v2/metadata` endpoint. Use `OneSatServices` or a separately documented indexer when an application needs origin, MAP, parent, or listing metadata.
 
 ### Streaming Large Content
 
-For large inscriptions, use streaming:
+The direct content response can be consumed through the standard Fetch streaming API; no special `/v2/stream` route is required:
 
 ```typescript
 async function streamLargeFile(outpoint: string) {
   const response = await fetch(
-    `https://ordfs.network/v2/stream/${outpoint}`
+    `https://ordfs.network/${outpoint}`
   );
 
   const reader = response.body?.getReader();
@@ -1095,17 +1048,16 @@ async function streamLargeFile(outpoint: string) {
 
 ### Exercise 1: Build an ORDFS Image Viewer
 
-Create a React component that displays an ordinal image with metadata:
+Create a React component that displays ordinal content and standard response headers:
 
 ```typescript
 // Task: Complete this component
 function OrdinalViewer({ outpoint }: { outpoint: string }) {
   // TODO:
   // 1. Fetch and display the image
-  // 2. Show metadata (name, type, sequence)
-  // 3. Display parent relationship if exists
-  // 4. Show version history
-  // 5. Add "View on Chain" button linking to WhatsOnChain
+  // 2. Show Content-Type and Content-Length
+  // 3. Handle 404 and non-image responses
+  // 4. Add "View on Chain" using a transaction explorer
 
   return <div>Your implementation here</div>;
 }
@@ -1120,28 +1072,25 @@ Build a recursive directory browser:
 function DirectoryExplorer({ rootOutpoint }: { rootOutpoint: string }) {
   // TODO:
   // 1. Fetch directory listing
-  // 2. Display files and subdirectories
-  // 3. Navigate nested directories
-  // 4. Preview files on click
-  // 5. Show file metadata
+  // 2. Resolve relative `_vout` references against the manifest txid
+  // 3. Fetch a selected file by its resolved outpoint
+  // 4. Recurse when the selected content type is ord-fs/json
 
   return <div>Your implementation here</div>;
 }
 ```
 
-### Exercise 3: Version Tracker
+### Exercise 3: Cache Inspector
 
 Create a tool that tracks inscription updates:
 
 ```typescript
-// Task: Monitor an inscription for updates
-async function trackVersions(origin: string) {
+// Task: Inspect immutable response caching
+async function inspectCaching(outpoint: string) {
   // TODO:
-  // 1. Fetch current version
-  // 2. Poll for updates every minute
-  // 3. Compare content between versions
-  // 4. Show diff when updated
-  // 5. Maintain version history
+  // 1. Fetch the outpoint twice
+  // 2. Record Cache-Control, Content-Type, and Content-Length
+  // 3. Confirm both responses contain identical bytes
 }
 ```
 
@@ -1176,11 +1125,11 @@ Test your understanding of ORDFS:
    - c) `txid_vout`
    - d) `txid-vout`
 
-3. What does sequence number `-1` represent?
-   - a) Invalid inscription
-   - b) Latest version
-   - c) First version
-   - d) Deleted inscription
+3. Which route is intended for a recursive inscription reference?
+   - a) `/content/{txid_vout}`
+   - b) `/v2/metadata/{txid_vout}`
+   - c) `/stream/{txid_vout}`
+   - d) `/sequence/{txid_vout}`
 
 4. What content type indicates a directory inscription?
    - a) `application/directory`
@@ -1188,17 +1137,17 @@ Test your understanding of ORDFS:
    - c) `text/directory`
    - d) `application/folder`
 
-5. What is the cache TTL for specific sequence requests?
-   - a) 60 seconds
-   - b) 1 hour
-   - c) 1 day
-   - d) 30 days
+5. How does the current server mark inscription-pointer responses?
+   - a) Private and uncacheable
+   - b) Public and immutable with a one-year max age
+   - c) Mutable with a one-minute max age
+   - d) It omits caching headers
 
-6. Which header contains the MAP metadata?
-   - a) `X-Meta`
-   - b) `X-Map`
-   - c) `Content-Map`
-   - d) `Inscription-Meta`
+6. Which metadata is part of the verified content response contract?
+   - a) `X-Map`
+   - b) `X-Parent`
+   - c) Standard `Content-Type`
+   - d) `X-Ord-Seq`
 
 7. How do recursive inscriptions reference other ordinals?
    - a) Using blockchain addresses
@@ -1206,17 +1155,17 @@ Test your understanding of ORDFS:
    - c) Through smart contracts
    - d) Via DNS records
 
-8. What query parameter returns directory JSON instead of index.html?
-   - a) `?json`
-   - b) `?raw`
-   - c) `?dir`
-   - d) `?list`
+8. Which route returns the latest BSV block header?
+   - a) `/v1/bsv/block/latest`
+   - b) `/v2/block/tip`
+   - c) `/blocks/latest`
+   - d) `/content/block/latest`
 
-9. What is the benefit of specific sequence numbers over latest?
-   - a) Faster loading
-   - b) Longer cache TTL
-   - c) Smaller file size
-   - d) Better security
+9. Where should an application obtain indexed MAP and parent metadata?
+   - a) Undocumented ORDFS response headers
+   - b) A separately documented indexer or `OneSatServices`
+   - c) The HTML preview route
+   - d) The block-header route
 
 10. Which endpoint previews HTML before inscribing?
     - a) `/test/{html}`
@@ -1233,8 +1182,9 @@ Test your understanding of ORDFS:
 
 ### Related Libraries
 - [bitcoin-image](https://www.npmjs.com/package/bitcoin-image) - URL normalization helper
-- [js-1sat-ord](https://www.npmjs.com/package/js-1sat-ord) - Create inscriptions
-- [@bopen-io/templates](https://www.npmjs.com/package/@bopen-io/templates) - Inscription templates
+- [`@1sat/actions`](https://www.npmjs.com/package/@1sat/actions) - Wallet-native inscriptions and directory publishing
+- [`@1sat/templates`](https://www.npmjs.com/package/@1sat/templates) - Inscription and MAP templates
+- [`js-1sat-ord`](https://www.npmjs.com/package/js-1sat-ord) - Legacy migration library
 
 ### Community Examples
 - [Recursive Inscription Gallery](https://1satordinals.com/recursive) - Live examples
@@ -1246,12 +1196,11 @@ Test your understanding of ORDFS:
 In this lesson, you learned:
 
 - ORDFS provides HTTP gateway access to on-chain inscriptions
-- URL structure supports direct content access, versioning, and directories
-- Query parameters enable metadata extraction and content manipulation
-- Sequence versioning tracks inscription updates over time
-- Directory inscriptions create file system structures using ord-fs/json
+- The verified live routes provide direct content, recursive `/content`, preview, and basic block access
+- Metadata, parent, and origin queries require a separately documented indexer or service
+- `deployOrdfsDir` creates consistent `ord-fs/json` manifest trees
 - Recursive inscriptions compose multiple ordinals into complex applications
-- Caching strategies optimize performance based on content mutability
+- Immutable pointer responses can be cached aggressively
 - Production apps can leverage ORDFS for fully on-chain experiences
 
 ORDFS transforms inscriptions from blockchain data into web-accessible content, enabling browsers to display on-chain images, run on-chain apps, and compose recursive ordinal systems without custom blockchain infrastructure.
@@ -1261,8 +1210,8 @@ ORDFS transforms inscriptions from blockchain data into web-accessible content, 
 **Next Steps:**
 - Complete the hands-on exercises
 - Build a recursive inscription project
-- Explore the ORDFS API endpoints
+- Explore the verified ORDFS routes
 - Create a directory-based web app
-- Move on to Lesson 7.7 or the workshop modules
+- Continue to Workshop 3A
 
 **Key Takeaway:** ORDFS bridges blockchain storage and web access, making ordinals as easy to use as traditional web content while maintaining full on-chain permanence and composability.

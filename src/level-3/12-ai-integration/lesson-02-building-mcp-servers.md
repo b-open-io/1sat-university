@@ -104,6 +104,9 @@ import {
   P2PKH,
   Transaction,
   SatoshisPerKilobyte,
+  Script,
+  OP,
+  Utils,
   type TransactionOutput
 } from '@bsv/sdk'
 
@@ -199,8 +202,9 @@ export class BSVWallet {
     // Add memo if provided
     if (memo) {
       const opReturnScript = new Script()
-      opReturnScript.writeOpCode(106) // OP_RETURN
-      opReturnScript.writeBuffer(Buffer.from(memo, 'utf8'))
+        .writeOpCode(OP.OP_FALSE)
+        .writeOpCode(OP.OP_RETURN)
+        .writeBin(Utils.toArray(memo, 'utf8'))
       tx.addOutput({
         lockingScript: opReturnScript,
         satoshis: 0

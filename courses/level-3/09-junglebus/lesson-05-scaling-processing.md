@@ -86,7 +86,11 @@ bun add bullmq ioredis
 
 ```typescript
 import { Queue } from 'bullmq'
-import { EventSource } from 'eventsource'
+import {
+  JungleBusClient,
+  type JungleBusSubscription,
+  type Transaction as JungleBusTransaction
+} from '@gorillapool/js-junglebus'
 
 const connection = {
   host: process.env.REDIS_HOST || 'localhost',
@@ -96,15 +100,21 @@ const connection = {
 const transactionQueue = new Queue('transactions', { connection })
 
 class QueueProducer {
-  private source: EventSource | null = null
+  private client = new JungleBusClient('junglebus.gorillapool.io', {
+    protocol: 'protobuf',
+    useSSL: true
+  })
+  private subscription: JungleBusSubscription | null = null
   private queuedCount = 0
 
   async start() {
-    this.source = new EventSource('https://junglebus.gorillapool.io/v1/subscribe/mempool')
+    const subscriptionId = process.env.JUNGLEBUS_SUBSCRIPTION_ID
+    if (!subscriptionId) throw new Error('JUNGLEBUS_SUBSCRIPTION_ID is required')
+    const tip = await fetch(
+      'https://junglebus.gorillapool.io/v1/block_header/tip'
+    ).then((response) => response.json() as Promise<{ height: number }>)
 
-    this.source.onmessage = async (event) => {
-      const data = JSON.parse(event.data)
-
+    const enqueue = async (data: JungleBusTransaction) => {
       await transactionQueue.add('process', data, {
         removeOnComplete: 100, // Keep last 100 completed jobs
         removeOnFail: 1000, // Keep last 1000 failed jobs
@@ -122,13 +132,19 @@ class QueueProducer {
       }
     }
 
-    this.source.onerror = (error) => {
-      console.error('JungleBus error:', error)
-    }
+    this.subscription = await this.client.Subscribe(
+      subscriptionId,
+      tip.height,
+      (data) => void enqueue(data),
+      undefined,
+      (error) => console.error('JungleBus error:', error),
+      (data) => void enqueue(data)
+    )
   }
 
   stop() {
-    this.source?.close()
+    this.subscription?.UnSubscribe()
+    this.subscription = null
   }
 }
 
@@ -152,15 +168,15 @@ const transactionWorker = new Worker(
   'transactions',
   async (job) => {
     const data = job.data
-    const tx = Transaction.fromHex(data.transaction.r)
+    const tx = Transaction.fromHex(data.transaction)
 
     // Process transaction
     await db.saveTransaction({
-      txid: data.transaction.h,
+      txid: data.id,
       blockHeight: data.block_height,
       blockHash: data.block_hash,
-      size: data.transaction.r.length / 2,
-      rawHex: data.transaction.r
+      size: data.transaction.length / 2,
+      rawHex: data.transaction
     })
 
     // Parse protocols
@@ -168,10 +184,10 @@ const transactionWorker = new Worker(
 
     if (protocols.includes('MAP')) {
       const mapData = parseMapProtocol(tx)
-      await db.saveBmapData(data.transaction.h, 'MAP', mapData)
+      await db.saveBmapData(data.id, 'MAP', mapData)
     }
 
-    return { txid: data.transaction.h, processed: true }
+    return { txid: data.id, processed: true }
   },
   {
     connection,
@@ -223,7 +239,7 @@ Process important transactions first:
 ```typescript
 // High priority for large transactions
 await transactionQueue.add('process', data, {
-  priority: data.transaction.r.length > 100000 ? 1 : 10
+  priority: data.transaction.length > 100000 ? 1 : 10
 })
 ```
 
@@ -439,7 +455,7 @@ export const state = new DistributedState()
 ```typescript
 // Prevent duplicate processing
 const worker = new Worker('transactions', async (job) => {
-  const txid = job.data.transaction.h
+  const txid = job.data.id
 
   // Try to acquire lock
   const locked = await state.acquireLock(txid, 30000)
@@ -659,8 +675,8 @@ const tracer = trace.getTracer('bsv-indexer')
 const worker = new Worker('transactions', async (job) => {
   const span = tracer.startSpan('process_transaction', {
     attributes: {
-      'tx.id': job.data.transaction.h,
-      'tx.size': job.data.transaction.r.length
+      'tx.id': job.data.id,
+      'tx.size': job.data.transaction.length
     }
   })
 

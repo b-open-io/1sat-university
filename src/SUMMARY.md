@@ -19,6 +19,7 @@
   - [BSV SDKs Overview](./level-1/02-development-setup/lesson-03-bsv-sdks-overview.md)
   - [First BSV Program](./level-1/02-development-setup/lesson-04-first-bsv-program.md)
   - [Debugging](./level-1/02-development-setup/lesson-05-debugging.md)
+  - [The 1Sat CLI](./level-1/02-development-setup/lesson-06-1sat-cli.md)
 
 - [Module 3: Key Management](./level-1/03-key-management/README.md)
   - [Private & Public Keys](./level-1/03-key-management/lesson-01-private-public-keys.md)

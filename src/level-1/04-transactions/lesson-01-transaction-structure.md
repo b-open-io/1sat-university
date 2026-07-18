@@ -149,10 +149,6 @@ console.log('Hex:', hexString)
 // Serialize to binary
 const binary = tx.toBinary()
 console.log('Bytes:', binary.length)
-
-// Serialize to base64
-const base64 = tx.toBase64()
-console.log('Base64:', base64)
 ```
 
 ### Parsing Transactions
@@ -164,12 +160,9 @@ import { Transaction } from '@bsv/sdk'
 const tx1 = Transaction.fromHex('0100000001...')
 
 // From binary
-const tx2 = Transaction.fromBinary(new Uint8Array([0x01, 0x00, ...]))
+const tx2 = Transaction.fromBinary([0x01, 0x00, 0x00, 0x00, /* ... */])
 
-// From base64
-const tx3 = Transaction.fromBase64('AQAAAAE...')
-
-// All produce the same transaction structure
+// Both produce the same transaction structure
 console.log('Inputs:', tx1.inputs.length)
 console.log('Outputs:', tx1.outputs.length)
 ```

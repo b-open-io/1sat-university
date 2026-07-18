@@ -7,7 +7,7 @@
 After completing this module, you will:
 - Understand token protocols on Bitcoin SV (BSV20 and BSV21)
 - Master fungible token creation, minting, and transfers
-- Know how to work with BSV21 NFT collections
+- Distinguish fungible token protocols from 1Sat Ordinal NFTs and MAP collections
 - Implement token balance tracking and UTXO management
 - Integrate with DEX platforms and marketplaces
 - Build production-ready token applications
@@ -17,7 +17,7 @@ After completing this module, you will:
 ## Prerequisites
 - Completed Level 1 and Level 2 (especially Module 7: 1Sat Ordinals)
 - Strong understanding of UTXO model and transaction building
-- Familiarity with js-1sat-ord library
+- Familiarity with `@1sat/actions` or the `1sat` CLI
 - Understanding of ordinal inscriptions
 - Knowledge of @bsv/sdk transaction construction
 
@@ -33,7 +33,7 @@ After completing this module, you will:
 - Use cases and economics
 - Ecosystem overview
 
-### Lesson 10.2: Fungible Tokens (BSV20)
+### Lesson 10.2: Fungible Tokens (BSV20 and BSV21)
 [→ Start Lesson](./lesson-02-fungible-tokens.md)
 
 **Topics Covered:**
@@ -43,11 +43,11 @@ After completing this module, you will:
 - Transfer mechanics
 - Balance tracking with UTXOs
 
-### Lesson 10.3: NFT Standards (BSV21)
+### Lesson 10.3: NFT Standards (1Sat Ordinals + MAP)
 [→ Start Lesson](./lesson-03-nft-standards.md)
 
 **Topics Covered:**
-- BSV21 NFT protocol
+- Ordinal inscriptions and MAP collection metadata
 - Creating NFT collections
 - Metadata standards
 - Collection management
@@ -91,7 +91,7 @@ Build a CLI tool that:
 [→ Start Workshop](./workshop-nft-collection.md)
 
 Build a web application to:
-- Create BSV21 NFT collections
+- Create 1Sat Ordinal collections
 - Batch mint NFTs with metadata
 - Display collection gallery
 - Track ownership
@@ -133,13 +133,11 @@ Build a complete token platform featuring:
 - Analytics and charts
 
 **Estimated Time:** 12-15 hours
-**Technologies:** Next.js, @bsv/sdk, js-1sat-ord, PostgreSQL, Vercel
+**Technologies:** Next.js, `@1sat/actions`, `@bsv/sdk`, PostgreSQL, Vercel
 
 ## Additional Resources
 
 ### Protocol Documentation
-- [BSV20 Specification](https://docs.1satordinals.com/bsv20) - Official BSV20 docs
-- [BSV21 Standard](https://docs.1satordinals.com/bsv21) - NFT token standard
 - [1Sat Ordinals](https://1satordinals.com/) - Official ordinals platform
 - [BRC Standards](https://brc.dev/) - Bitcoin Request for Comments
 
@@ -200,13 +198,14 @@ Build a complete token platform featuring:
 
 ### Technical Concepts
 - **BSV20**: Fungible token protocol using ordinal inscriptions
-- **BSV21**: NFT standard with collection support
+- **BSV21**: Fungible token protocol identified by a deployment outpoint
+- **NFT collections**: 1Sat Ordinal inscriptions linked by MAP `collection` and `collectionItem` metadata
 - **Token UTXO**: Each token amount is a separate UTXO
 - **Split/Merge**: Dividing or combining token amounts
 - **Atomic Swaps**: Trustless token exchanges
 
 ### Practical Skills
-- Deploying tokens with js-1sat-ord
+- Deploying and transferring tokens with `@1sat/actions` or `1sat tokens`
 - Managing token UTXOs efficiently
 - Building token transfer logic
 - Integrating marketplace APIs

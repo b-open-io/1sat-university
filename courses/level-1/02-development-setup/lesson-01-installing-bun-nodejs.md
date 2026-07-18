@@ -392,7 +392,7 @@ console.log("Generated private key (WIF):", privateKey.toWif());
 
 // Derive public key
 const publicKey = privateKey.toPublicKey();
-console.log("Public key (hex):", publicKey.toHex());
+console.log("Public key (hex):", publicKey.toDER('hex'));
 
 // Derive address
 const address = publicKey.toAddress();

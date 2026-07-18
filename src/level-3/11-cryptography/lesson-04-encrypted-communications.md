@@ -62,16 +62,13 @@ class ECDH {
     // Bob: bobPriv * alicePub
     // Both equal: (alicePriv * bobPriv) * G
 
-    const privBigInt = BigInt('0x' + privateKey.toHex());
-    const pubPoint = publicKey.toHex();
+    // Prefer SDK ECDH when available: privateKey.deriveSharedSecret(publicKey)
+    const sharedPoint = privateKey.deriveSharedSecret(publicKey)
 
-    // Using @bsv/sdk's built-in method
-    const sharedPoint = publicKey.mul(privateKey.toNumber());
+    // Hash the shared point bytes to get key material
+    const sharedSecret = Hash.sha256(sharedPoint.toArray())
 
-    // Hash the shared point to get key material
-    const sharedSecret = Hash.sha256(Buffer.from(sharedPoint.toString()));
-
-    return sharedSecret;
+    return Buffer.from(sharedSecret)
   }
 }
 
@@ -272,16 +269,9 @@ class ECIES {
     privateKey: PrivateKey,
     publicKey: PublicKey
   ): Buffer {
-    // Elliptic curve point multiplication
-    const privHex = privateKey.toHex();
-    const pubHex = publicKey.toHex();
-
-    // @bsv/sdk method (simplified here)
-    // In production, use proper EC math
-    const combined = Buffer.concat([
-      Buffer.from(privHex, 'hex'),
-      Buffer.from(pubHex, 'hex')
-    ]);
+    // Prefer SDK ECDH: privateKey.deriveSharedSecret(publicKey)
+    const sharedPoint = privateKey.deriveSharedSecret(publicKey)
+    const combined = Buffer.from(sharedPoint.toArray())
 
     return Hash.sha256(combined);
   }
@@ -407,7 +397,7 @@ function EncryptedMessaging() {
 Store encrypted messages on the blockchain:
 
 ```typescript
-import { Transaction, Script, P2PKH } from '@bsv/sdk';
+import { Transaction, Script, P2PKH, OP, Utils } from '@bsv/sdk';
 
 class OnChainEncryptedMessage {
   /**
@@ -425,14 +415,15 @@ class OnChainEncryptedMessage {
       recipientPublicKey
     );
 
-    // Build OP_RETURN with encrypted data
-    const script = new Script();
-    script.writeOpCode(106); // OP_RETURN
-    script.writeBuffer(Buffer.from('ENCRYPTED_MSG')); // Protocol marker
-    script.writeBuffer(Buffer.from(encrypted.ephemeralPublicKey, 'hex'));
-    script.writeBuffer(Buffer.from(encrypted.iv, 'hex'));
-    script.writeBuffer(Buffer.from(encrypted.authTag, 'hex'));
-    script.writeBuffer(Buffer.from(encrypted.ciphertext, 'hex'));
+    // Build OP_RETURN with encrypted data (@bsv/sdk: OP + writeBin)
+    const script = new Script()
+      .writeOpCode(OP.OP_FALSE)
+      .writeOpCode(OP.OP_RETURN)
+      .writeBin(Utils.toArray('ENCRYPTED_MSG', 'utf8'))
+      .writeBin(Utils.toArray(encrypted.ephemeralPublicKey, 'hex'))
+      .writeBin(Utils.toArray(encrypted.iv, 'hex'))
+      .writeBin(Utils.toArray(encrypted.authTag, 'hex'))
+      .writeBin(Utils.toArray(encrypted.ciphertext, 'hex'))
 
     // Build transaction
     const tx = new Transaction();

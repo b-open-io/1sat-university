@@ -657,20 +657,27 @@ export class SubscriptionService {
 
 ```typescript
 // packages/billing/src/payment-monitor.ts
-import { JungleBusClient } from '@gorillapool/js-junglebus';
+import {
+  JungleBusClient,
+  type JungleBusSubscription,
+  type Transaction as JungleBusTransaction,
+} from '@gorillapool/js-junglebus';
 import { Transaction } from '@bsv/sdk';
 import { Redis } from '@upstash/redis';
 import { SubscriptionService } from './subscription-service';
 
 export class PaymentMonitor {
   private jungleBus: JungleBusClient;
-  private subscriptionId: string | null = null;
+  private subscription: JungleBusSubscription | null = null;
 
   constructor(
     private redis: Redis,
     private subscriptionService: SubscriptionService
   ) {
-    this.jungleBus = new JungleBusClient('https://junglebus.gorillapool.io');
+    this.jungleBus = new JungleBusClient('junglebus.gorillapool.io', {
+      protocol: 'protobuf',
+      useSSL: true,
+    });
   }
 
   async start(): Promise<void> {
@@ -684,22 +691,31 @@ export class PaymentMonitor {
 
     console.log(`Monitoring ${addresses.length} payment addresses`);
 
-    // Subscribe to JungleBus for these addresses
-    this.subscriptionId = await this.jungleBus.subscribe({
-      addresses,
-      fromBlock: 'tip', // Start from current block
-      onTransaction: this.handleTransaction.bind(this),
-      onMempool: this.handleMempool.bind(this),
-      onError: this.handleError.bind(this),
-    });
+    // The dashboard subscription defines the server-side address/query filter.
+    // The client API takes that subscription ID; it does not accept an address list.
+    const subscriptionId = process.env.JUNGLEBUS_SUBSCRIPTION_ID;
+    if (!subscriptionId) throw new Error('JUNGLEBUS_SUBSCRIPTION_ID is required');
 
-    console.log(`JungleBus subscription started: ${this.subscriptionId}`);
+    const tip = await fetch(
+      'https://junglebus.gorillapool.io/v1/block_header/tip'
+    ).then((response) => response.json() as Promise<{ height: number }>);
+
+    this.subscription = await this.jungleBus.Subscribe(
+      subscriptionId,
+      tip.height,
+      this.handleTransaction.bind(this),
+      undefined,
+      (error) => this.handleError(new Error(String(error))),
+      this.handleMempool.bind(this),
+    );
+
+    console.log(`JungleBus subscription started: ${subscriptionId}`);
   }
 
   async stop(): Promise<void> {
-    if (this.subscriptionId) {
-      await this.jungleBus.unsubscribe(this.subscriptionId);
-      this.subscriptionId = null;
+    if (this.subscription) {
+      this.subscription.UnSubscribe();
+      this.subscription = null;
     }
   }
 
@@ -707,7 +723,7 @@ export class PaymentMonitor {
     await this.redis.sadd('payment:monitored_addresses', address);
 
     // If already running, update subscription
-    if (this.subscriptionId) {
+    if (this.subscription) {
       await this.stop();
       await this.start();
     }
@@ -718,33 +734,25 @@ export class PaymentMonitor {
     await this.redis.del(`payment:address:${address}`);
   }
 
-  private async handleTransaction(event: {
-    txid: string;
-    transaction: string;
-    blockHeight?: number;
-    blockHash?: string;
-  }): Promise<void> {
-    console.log(`Confirmed transaction: ${event.txid}`);
+  private async handleTransaction(event: JungleBusTransaction): Promise<void> {
+    console.log(`Confirmed transaction: ${event.id}`);
 
     try {
       const tx = Transaction.fromHex(event.transaction);
-      await this.processTransaction(tx, event.txid, event.blockHeight || 0);
+      await this.processTransaction(tx, event.id, event.block_height);
     } catch (error) {
-      console.error(`Error processing transaction ${event.txid}:`, error);
+      console.error(`Error processing transaction ${event.id}:`, error);
     }
   }
 
-  private async handleMempool(event: {
-    txid: string;
-    transaction: string;
-  }): Promise<void> {
-    console.log(`Mempool transaction: ${event.txid}`);
+  private async handleMempool(event: JungleBusTransaction): Promise<void> {
+    console.log(`Mempool transaction: ${event.id}`);
 
     try {
       const tx = Transaction.fromHex(event.transaction);
-      await this.processTransaction(tx, event.txid, 0);
+      await this.processTransaction(tx, event.id, 0);
     } catch (error) {
-      console.error(`Error processing mempool tx ${event.txid}:`, error);
+      console.error(`Error processing mempool tx ${event.id}:`, error);
     }
   }
 
@@ -784,8 +792,13 @@ export class PaymentMonitor {
     console.error('JungleBus error:', error);
 
     // Attempt to reconnect after delay
-    setTimeout(() => {
-      this.start().catch(console.error);
+    setTimeout(async () => {
+      try {
+        await this.stop();
+        await this.start();
+      } catch (reconnectError) {
+        console.error('JungleBus reconnect failed:', reconnectError);
+      }
     }, 5000);
   }
 }

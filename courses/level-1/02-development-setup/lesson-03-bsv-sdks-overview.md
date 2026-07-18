@@ -62,20 +62,29 @@ yarn add @bsv/sdk
 The SDK is organized into logical modules:
 
 ```typescript
-// Cryptography
-import { PrivateKey, PublicKey, Hash, AES } from '@bsv/sdk';
+// Cryptography and encryption
+import {
+  PrivateKey,
+  PublicKey,
+  Hash,
+  SymmetricKey,
+  ECIES,
+  EncryptedMessage
+} from '@bsv/sdk';
 
-// Transactions
-import { Transaction, TxIn, TxOut } from '@bsv/sdk';
+// Transactions and broadcasting
+import { Transaction, ARC } from '@bsv/sdk';
 
 // Scripts
-import { Script, OpCode } from '@bsv/sdk';
+import { Script, OP } from '@bsv/sdk';
 
 // Locking scripts (templates)
-import { P2PKH, P2RPH, P2MS } from '@bsv/sdk';
+import { P2PKH, RPuzzle, PushDrop } from '@bsv/sdk';
 
 // Encoding
-import { Base58, Base64, toHex, toArray } from '@bsv/sdk';
+import { Utils } from '@bsv/sdk';
+const bytes = Utils.toArray('hello', 'utf8');
+const hex = Utils.toHex(bytes);
 
 // BigNumbers
 import { BigNumber } from '@bsv/sdk';
@@ -90,19 +99,19 @@ import { BigNumber } from '@bsv/sdk';
 │   ├── PublicKey
 │   ├── Signature
 │   ├── Hash
-│   └── encryption/
+│   └── SymmetricKey
 ├── transaction/         # Transaction building
 │   ├── Transaction
-│   ├── TxIn
-│   ├── TxOut
-│   └── Broadcaster
+│   ├── input/output interfaces
+│   ├── SatoshisPerKilobyte
+│   └── ARC
 ├── script/              # Bitcoin Script
 │   ├── Script
-│   ├── OpCode
+│   ├── OP
 │   └── templates/
 │       ├── P2PKH
-│       ├── P2MS
-│       └── P2RPH
+│       ├── RPuzzle
+│       └── PushDrop
 ├── messages/            # Message signing
 │   └── SignedMessage
 └── compat/              # Compatibility utilities
@@ -112,7 +121,7 @@ import { BigNumber } from '@bsv/sdk';
 ### Example: Basic Usage
 
 ```typescript
-import { PrivateKey, Transaction, P2PKH } from '@bsv/sdk';
+import { P2PKH, PrivateKey, Transaction } from '@bsv/sdk';
 
 // Generate a key
 const privateKey = PrivateKey.fromRandom();
@@ -122,15 +131,14 @@ const address = publicKey.toAddress();
 console.log(`Address: ${address}`);
 console.log(`WIF: ${privateKey.toWif()}`);
 
-// Create a transaction
+// Load the complete transaction that contains the output being spent
+const sourceTransaction = Transaction.fromHex('01000000...');
 const tx = new Transaction();
 
-// Add inputs (assuming you have UTXOs)
 tx.addInput({
-  sourceTXID: 'abc123...',
+  sourceTransaction,
   sourceOutputIndex: 0,
-  unlockingScriptTemplate: new P2PKH(),
-  sequence: 0xffffffff
+  unlockingScriptTemplate: new P2PKH().unlock(privateKey)
 });
 
 // Add output
@@ -139,10 +147,19 @@ tx.addOutput({
   lockingScript: new P2PKH().lock(recipientAddress)
 });
 
-// Sign and broadcast
+tx.addOutput({
+  lockingScript: new P2PKH().lock(address),
+  change: true
+});
+
+// Calculate change, then sign using each input's template
+await tx.fee();
 await tx.sign();
-await tx.broadcast();
 ```
+
+`Transaction` inputs and outputs are TypeScript interfaces rather than
+top-level `TxIn` or `TxOut` classes. The SDK also has no `P2MS` template; build
+custom multisignature scripts explicitly when an application needs them.
 
 ### Pros and Cons
 
@@ -429,7 +446,7 @@ console.log('TypeScript SDK Test');
 console.log('===================');
 console.log(`Address: ${address}`);
 console.log(`WIF: ${privateKey.toWif()}`);
-console.log(`Public Key: ${publicKey.toHex()}`);
+console.log(`Public Key: ${publicKey.toDER('hex')}`);
 ```
 
 Run:
@@ -607,4 +624,3 @@ Continue to [Lesson 2.4: Your First BSV Program](./lesson-04-first-bsv-program.m
 - [go-sdk GitHub](https://github.com/bitcoin-sv/go-sdk)
 - [BSV Technical Standards](https://tsc.bitcoinassociation.net/)
 - [1Sat Ordinals Documentation](https://docs.1satordinals.com)
-

@@ -8,6 +8,7 @@ This module covers:
 - Setting up a BSV development environment with Bun and Node.js
 - Configuring your IDE with BSV-specific extensions and tools
 - The differences between @bsv/sdk (TypeScript) and go-sdk
+- Installing and using the `@1sat/cli` toolchain
 - Writing and running your first BSV program
 - Debugging BSV applications
 
@@ -71,6 +72,17 @@ This module covers:
 - Transaction inspection tools
 - Error handling patterns
 
+### Lesson 2.6: The 1Sat CLI
+[→ Start Lesson](./lesson-06-1sat-cli.md)
+
+**Topics Covered:**
+- Installing or running `@1sat/cli` with Bun
+- Initializing and inspecting a wallet
+- Sending BSV from the command line
+- Listing and minting ordinals
+- Inspecting BSV21 tokens and managing BAP identity
+- Scanning and sweeping wallet assets
+
 ## Hands-On Workshop
 
 ### Workshop 2: "Hello BSV" Message
@@ -129,7 +141,7 @@ Build a command-line toolkit that:
 - [ ] Install Bun and Node.js successfully
 - [ ] Set up IDE with recommended extensions
 - [ ] Install @bsv/sdk package
-- [ ] Complete all 5 lessons
+- [ ] Complete all 6 lessons
 - [ ] Finish the "Hello BSV" workshop
 - [ ] Pass the development environment quiz (80%+)
 - [ ] Submit the BSV Developer Toolkit project
@@ -160,4 +172,3 @@ Extra practice: Node.js server integration
 ### For Full-Stack Developers
 Complete all lessons and both SDK sections
 Extra practice: Cross-platform compatibility testing
-

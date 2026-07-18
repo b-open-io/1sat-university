@@ -245,18 +245,11 @@ func (a *App) GetBalance() uint64 {
     return total
 }
 
-// GetPrivateKeyWIF returns the private key in WIF format
+// GetPrivateKeyWIF deliberately refuses to export key material.
+// Exposing a WIF through the Wails bridge is a catastrophic anti-pattern:
+// any frontend script or injected dependency could steal the wallet.
 func (a *App) GetPrivateKeyWIF() (string, error) {
-    if a.wallet == nil {
-        return "", fmt.Errorf("wallet not initialized")
-    }
-
-    wif, err := a.wallet.privateKey.WIF()
-    if err != nil {
-        return "", fmt.Errorf("failed to encode WIF: %w", err)
-    }
-
-    return wif, nil
+    return "", fmt.Errorf("private-key export is disabled; sign in the native layer")
 }
 
 // ImportPrivateKey imports a wallet from WIF
@@ -679,10 +672,11 @@ func (a *App) loadOrCreateWallet() error {
 ### Security Best Practices
 
 1. **Never log private keys**: Ensure no sensitive data appears in logs
-2. **Use secure memory**: Consider using `golang.org/x/crypto/nacl/secretbox` for in-memory encryption
-3. **Verify user intent**: Confirm transactions before signing
-4. **Rate limiting**: Prevent rapid transaction signing
-5. **Backup prompts**: Remind users to backup their keys
+2. **Keep signing native**: Expose narrowly scoped methods such as `SignTransaction`, never a WIF or raw private key
+3. **Use secure memory**: Consider using `golang.org/x/crypto/nacl/secretbox` for in-memory encryption
+4. **Verify user intent**: Confirm transactions before signing
+5. **Rate limiting**: Prevent rapid transaction signing
+6. **Backup prompts**: Remind users to backup their keys
 
 ## Part 5: Building and Packaging
 

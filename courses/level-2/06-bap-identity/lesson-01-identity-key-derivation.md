@@ -2,437 +2,236 @@
 
 ## Learning Objectives
 
-- Type42 vs BIP32 key derivation methods
-- BAP's two-level key hierarchy
-- Deriving identity signing keys
-- Creating multiple identities from one master key
-- Invoice-based derivation patterns
-- Encryption key derivation
+- How a BRC-100 wallet derives BAP keys
+- The `[1, "sigma"]` / `identity-{N}` hierarchy
+- Root-key and rotating-signing-key responsibilities
+- Deterministic BAP ID computation
+- The boundary between Type42/BRC-42 and legacy BIP32 code
+- Separate derivation namespaces for encryption
 
 ## Introduction
 
-Bitcoin Attestation Protocol (BAP) uses a sophisticated key derivation system to create verifiable, portable identities on Bitcoin. Unlike traditional identity systems that rely on usernames and passwords, BAP identities are cryptographically rooted in Bitcoin keys.
+Bitcoin Attestation Protocol (BAP) creates verifiable, portable identities with
+on-chain records. In the current 1Sat implementation, the wallet derives and
+holds the keys while `@1sat/actions` publishes and tracks those records.
 
-The key innovation is the two-level derivation hierarchy that separates member identity from signing authority, enabling secure identity rotation and multiple identities from a single master key.
+The root key anchors a stable BAP ID, while a sequence of signing keys can
+rotate without changing that ID.
 
-## Key Derivation Methods
+## The Derivation Used by `@1sat/actions`
 
-### Type42 vs BIP32
-
-BAP supports two key derivation methods:
-
-**Type42 (Recommended)**:
-- Uses invoice-based derivation
-- Non-hardened derivation with enhanced privacy
-- Simpler backup format (single WIF)
-- Native to @bsv/sdk
-- Better for modern applications
-
-**BIP32 (Legacy)**:
-- Uses hierarchical deterministic (HD) paths
-- Hardened derivation (m/424150'/0'/0'/...)
-- Requires xprv backup
-- Supported for backwards compatibility
-- Used by older BAP implementations
-
-### Why Type42?
-
-Type42 offers several advantages:
-- **Simpler**: Invoice strings instead of numeric paths
-- **Portable**: WIF format universally compatible
-- **Flexible**: Arbitrary string invoices enable creative patterns
-- **Secure**: ECDH secrets protect derivation
-
-## BAP's Two-Level Hierarchy
-
-BAP uses a two-level key derivation structure:
-
-```
-Master Key (Root Private Key)
-    │
-    ├─> Member Key (Level 1: "bap:0", "bap:1", etc.)
-    │       │
-    │       └─> Identity Signing Key (Level 2: "1-bap-identity")
-    │
-    └─> Multiple identities supported
-```
-
-### Level 1: Member Key
-
-The member key represents a unique identity instance. Multiple member keys can be derived from the same master key, enabling:
-- Multiple personas (personal, professional, anonymous)
-- Identity separation
-- Privacy compartmentalization
-
-**Derivation Invoice**: `"bap:0"`, `"bap:1"`, `"bap:2"`, etc.
-
-### Level 2: Identity Signing Key
-
-The identity signing key is the actual key used to sign BAP transactions and attestations. It's derived from the member key using a standard invoice.
-
-**Derivation Invoice**: `"1-bap-identity"`
-
-The address of this key becomes your **BAP Identity Address** - your unique identifier on the BAP network.
-
-## Type42 Derivation Implementation
-
-### Step 1: Start with Master Key
+The primary implementation does not ask application code to derive or export
+private keys. It asks a BRC-100 wallet for keys under one protocol namespace:
 
 ```typescript
-import { PrivateKey } from '@bsv/sdk'
+const BAP_PROTOCOL_ID = [1, 'sigma'] as const
 
-// Your master key (keep this secret!)
-const masterKey = PrivateKey.fromWif('L5EZftvrYaSudiozVRzTqLcHLNDoVn7H5HSfM9BAN6tMJX8oTWz6')
-```
-
-### Step 2: Derive Member Key
-
-```typescript
-// Derive first member key (identity index 0)
-const memberKey = masterKey.deriveChild(
-  masterKey.toPublicKey(),
-  'bap:0'
-)
-
-// For additional identities, increment the index
-const secondMemberKey = masterKey.deriveChild(
-  masterKey.toPublicKey(),
-  'bap:1'
-)
-```
-
-### Step 3: Derive Identity Signing Key
-
-```typescript
-// Derive the signing key from member key
-const BAP_INVOICE = '1-bap-identity'
-
-const signingKey = memberKey.deriveChild(
-  memberKey.toPublicKey(),
-  BAP_INVOICE
-)
-
-// Get your BAP identity address
-const identityAddress = signingKey.toPublicKey().toAddress()
-
-console.log('BAP Identity Address:', identityAddress)
-// Example: 1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa
-```
-
-### Complete Derivation Function
-
-```typescript
-import { PrivateKey } from '@bsv/sdk'
-
-interface BAPIdentity {
-  memberKey: PrivateKey
-  signingKey: PrivateKey
-  address: string
-  identityIndex: number
-}
-
-function deriveIdentitySigningKey(
-  masterKey: PrivateKey,
-  identityIndex: number = 0
-): BAPIdentity {
-  // Level 1: Member key
-  const memberKey = masterKey.deriveChild(
-    masterKey.toPublicKey(),
-    `bap:${identityIndex}`
-  )
-
-  // Level 2: Signing key
-  const signingKey = memberKey.deriveChild(
-    memberKey.toPublicKey(),
-    '1-bap-identity'
-  )
-
-  return {
-    memberKey,
-    signingKey,
-    address: signingKey.toPublicKey().toAddress(),
-    identityIndex
-  }
-}
-
-// Usage
-const masterKey = PrivateKey.fromWif('L5EZ...')
-const identity = deriveIdentitySigningKey(masterKey, 0)
-
-console.log('Identity Address:', identity.address)
-console.log('Signing Key WIF:', identity.signingKey.toWif())
-```
-
-## BIP32 Derivation (Legacy)
-
-For compatibility with older BAP implementations:
-
-### BIP32 Paths
-
-```typescript
-// Standard BAP BIP32 paths
-const SIGNING_PATH_PREFIX = 'm/424150\'/0\'/0\''
-
-// Member paths
-const member0 = 'm/424150\'/0\'/0\'/0/0/0'
-const member1 = 'm/424150\'/0\'/0\'/0/0/1'
-const member2 = 'm/424150\'/0\'/0\'/0/0/2'
-```
-
-The number `424150` is the decimal representation of "BAP" in ASCII.
-
-### BIP32 Implementation
-
-```typescript
-import { HD, PrivateKey } from '@bsv/sdk'
-
-// Start with xprv
-const hdKey = HD.fromString('xprv9s21ZrQH143K...')
-
-// Derive member key via BIP32 path
-const memberPath = 'm/424150\'/0\'/0\'/0/0/0'
-const memberHD = hdKey.derive(memberPath)
-const memberKey = memberHD.privKey
-
-// Identity signing still uses Type42 from member key
-const signingKey = memberKey.deriveChild(
-  memberHD.pubKey,
-  '1-bap-identity'
-)
-
-const identityAddress = signingKey.toPublicKey().toAddress()
-```
-
-### BIP32 Complete Function
-
-```typescript
-import { HD } from '@bsv/sdk'
-
-function deriveIdentityBIP32(
-  xprv: string,
-  identityIndex: number = 0
-): BAPIdentity {
-  const hdKey = HD.fromString(xprv)
-
-  // Derive member key via BIP32 path
-  const memberPath = `m/424150'/0'/0'/0/0/${identityIndex}`
-  const memberHD = hdKey.derive(memberPath)
-  const memberKey = memberHD.privKey
-
-  // Signing key uses Type42 derivation
-  const signingKey = memberKey.deriveChild(
-    memberHD.pubKey,
-    '1-bap-identity'
-  )
-
-  return {
-    memberKey,
-    signingKey,
-    address: signingKey.toPublicKey().toAddress(),
-    identityIndex
-  }
-}
-```
-
-##  Encryption Key Derivation
-
-BAP also supports deriving encryption keys for secure communications:
-
-### Type42 Encryption Key
-
-```typescript
-function deriveEncryptionKey(masterKey: PrivateKey): PrivateKey {
-  // Maximum hardened index for encryption path
-  const MAX_INT = 2147483647
-
-  // First derive to root path
-  const rootKey = masterKey.deriveChild(
-    masterKey.toPublicKey(),
-    'm/424150\'/0\'/0\''
-  )
-
-  // Then derive encryption key at max depth
-  const encryptionKey = rootKey.deriveChild(
-    rootKey.toPublicKey(),
-    `m/424150\'/${MAX_INT}\'/${MAX_INT}\'`
-  )
-
-  return encryptionKey
-}
-```
-
-### Seed-Based Derivation
-
-For deterministic keys from arbitrary strings:
-
-```typescript
-import { Hash, Utils } from '@bsv/sdk'
-
-function deriveFromSeed(masterKey: PrivateKey, seed: string): PrivateKey {
-  // Hash seed to create deterministic invoice
-  const seedHash = Utils.toHex(Hash.sha256(seed, 'utf8'))
-
-  // Derive root key
-  const rootKey = masterKey.deriveChild(
-    masterKey.toPublicKey(),
-    'm/424150\'/0\'/0\''
-  )
-
-  // Derive with seed hash
-  const seedKey = rootKey.deriveChild(
-    rootKey.toPublicKey(),
-    seedHash
-  )
-
-  // Apply identity signing derivation
-  return seedKey.deriveChild(
-    seedKey.toPublicKey(),
-    '1-bap-identity'
-  )
-}
-
-// Usage: deterministic identity from app context
-const appIdentity = deriveFromSeed(masterKey, 'my-app:user123')
-```
-
-##  Hands-On Exercise
-
-### Exercise 1: Derive Multiple Identities
-
-Create a script that derives 3 different BAP identities from one master key:
-
-```typescript
-import { PrivateKey } from '@bsv/sdk'
-
-function deriveMultipleIdentities(masterWif: string, count: number = 3) {
-  const masterKey = PrivateKey.fromWif(masterWif)
-  const identities = []
-
-  for (let i = 0; i < count; i++) {
-    const memberKey = masterKey.deriveChild(
-      masterKey.toPublicKey(),
-      `bap:${i}`
-    )
-
-    const signingKey = memberKey.deriveChild(
-      memberKey.toPublicKey(),
-      '1-bap-identity'
-    )
-
-    identities.push({
-      index: i,
-      address: signingKey.toPublicKey().toAddress(),
-      signingKeyWif: signingKey.toWif(),
-      memberKeyWif: memberKey.toWif()
-    })
-  }
-
-  return identities
-}
-
-// Test it
-const masterWif = PrivateKey.fromRandom().toWif()
-const identities = deriveMultipleIdentities(masterWif, 3)
-
-console.log('Master Key:', masterWif)
-console.log('\nDerived Identities:')
-identities.forEach(id => {
-  console.log(`\nIdentity ${id.index}:`)
-  console.log('  Address:', id.address)
-  console.log('  Signing Key:', id.signingKeyWif)
+await wallet.getPublicKey({
+  protocolID: BAP_PROTOCOL_ID,
+  keyID: 'identity-0',
+  counterparty: 'self',
 })
 ```
 
-### Exercise 2: Verify Deterministic Derivation
+The wallet is responsible for the underlying Type42/BRC-42 derivation and key
+custody. This is the important distinction from older examples that derive a
+`PrivateKey` or BIP32 child in application code.
 
-Prove that derivation is deterministic - same master key always produces same identities:
+### Root and sequence keys
 
-```typescript
-import { PrivateKey } from '@bsv/sdk'
+The current hierarchy is:
 
-function verifyDeterministicDerivation(masterWif: string) {
-  const masterKey = PrivateKey.fromWif(masterWif)
-
-  // Derive same identity twice
-  const identity1 = deriveIdentitySigningKey(masterKey, 0)
-  const identity2 = deriveIdentitySigningKey(masterKey, 0)
-
-  console.log('First derivation:', identity1.address)
-  console.log('Second derivation:', identity2.address)
-  console.log('Match:', identity1.address === identity2.address ? '' : '')
-  console.log('Keys identical:',
-    identity1.signingKey.toWif() === identity2.signingKey.toWif() ? '' : ''
-  )
-
-  return identity1.address === identity2.address
-}
-
-// Test
-const testMasterKey = PrivateKey.fromRandom().toWif()
-verifyDeterministicDerivation(testMasterKey)
+```
+protocolID [1, "sigma"]
+  identity-0  root key; source of the stable BAP ID
+  identity-1  current signing key declared by the first ID record
+  identity-2  key declared by the sequence 2 rotation
+  identity-N  key declared by the sequence N record
 ```
 
-### Exercise 3: Identity Key Linkage
+The rotation chain enforces the handoff:
 
-Derive an identity key from a root address (used for identity discovery):
+- sequence 1 is signed by `identity-0` and declares `identity-1`;
+- sequence 2 is signed by `identity-1` and declares `identity-2`;
+- sequence N is signed by `identity-(N-1)` and declares `identity-N`.
+
+`identity-0` is reserved for publishing the first ID record and anchoring the
+identity. General BAP signing resolves the current key from the highest
+`seq:<N>` ID output in the wallet's `bap` basket.
+
+## BAP ID Computation
+
+A BAP ID is not the visible address of the current signing key. It is stable
+across rotations:
+
+```text
+base58(ripemd160(sha256(identity-0.address)))
+```
+
+Use the action helpers so your code stays aligned with the wallet:
 
 ```typescript
-import { Hash, Utils } from '@bsv/sdk'
+import { computeBapId, createContext, resolveBapId } from '@1sat/actions'
 
-function deriveIdentityKey(rootAddress: string): string {
-  // base58( ripemd160( sha256( rootAddress ) ) )
-  const addressHash = Utils.toHex(Hash.sha256(rootAddress, 'utf8'))
-  const identityKey = Utils.toBase58(Hash.ripemd160(addressHash, 'hex'))
+const ctx = createContext(wallet, { services })
 
-  return identityKey
+// Deterministic: available whenever the wallet can derive identity-0.
+const candidateId = await computeBapId(ctx)
+
+// Publication-aware: null until a type:id output exists in the bap basket.
+const publishedId = await resolveBapId(ctx)
+
+console.log({ candidateId, publishedId })
+```
+
+`computeBapId` does not prove that an identity was published. Use
+`resolveBapId` when the application needs that distinction.
+
+## Publishing Establishes the Identity
+
+Derivable keys alone are not an on-chain BAP identity. `publishIdentity`
+creates the AIP-signed ID record, places it in the `bap` basket, and tags it
+`type:id` and `seq:1`.
+
+```typescript
+import { createContext, publishIdentity } from '@1sat/actions'
+
+const ctx = createContext(wallet, { services })
+const result = await publishIdentity.execute(ctx, {})
+
+if (result.error) throw new Error(result.error)
+console.log('BAP ID:', result.bapId)
+console.log('ID transaction:', result.txid)
+```
+
+The command-line equivalent is:
+
+```bash
+bun add -g @1sat/cli
+1sat init
+1sat identity create
+```
+
+## Type42 and BIP32: Keep the Boundary Clear
+
+Type42/BRC-42 describes counterparty-aware wallet derivation. BIP32 describes
+HD paths. They are not interchangeable recipes, and neither is the BAP wire
+format. In the current 1Sat stack:
+
+| Concern | Current curriculum path |
+|---|---|
+| Key custody and derivation | BRC-100 wallet |
+| BAP key selection | `[1, "sigma"]`, `identity-{N}` |
+| Identity publication | `publishIdentity` or `1sat identity create` |
+| Rotation | `rotateIdentity` |
+| Legacy imported identities | Handle in a migration tool with its original library |
+
+Do not invent a BIP32 path and assume it matches a wallet's BAP ID. If a legacy
+`bsv-bap` identity must be migrated, first resolve its actual published records
+and keys, then design an explicit migration. The standalone `bsv-bap` package is
+an optional legacy path, not the primary API taught here.
+
+## Encryption Is a Separate Wallet Protocol
+
+BAP keys identify and sign BAP records. Application encryption should use a
+separate protocol and key ID so it cannot collide with identity signing keys.
+
+```typescript
+const encrypted = await wallet.encrypt({
+  protocolID: [2, 'course private messages'],
+  keyID: 'message-42',
+  counterparty: recipientIdentityKey,
+  plaintext: Array.from(new TextEncoder().encode('hello')),
+})
+```
+
+This is still wallet-managed Type42/BRC-42 derivation, but it is not a BAP ID
+record and does not use an `identity-{N}` key.
+
+## Hands-On Exercises
+
+### Exercise 1: Inspect the root and first signing public keys
+
+```typescript
+const protocolID = [1, 'sigma'] as const
+
+for (const keyID of ['identity-0', 'identity-1']) {
+  const { publicKey } = await wallet.getPublicKey({
+    protocolID,
+    keyID,
+    counterparty: 'self',
+  })
+  console.log(keyID, publicKey)
+}
+```
+
+Notice that no private key leaves the wallet.
+
+### Exercise 2: Compare computed and published state
+
+```typescript
+const before = {
+  computed: await computeBapId(ctx),
+  published: await resolveBapId(ctx),
 }
 
-// Usage
-const rootAddress = '1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa'
-const idKey = deriveIdentityKey(rootAddress)
-console.log('Root Address:', rootAddress)
-console.log('Identity Key:', idKey)
-// This key can be used to query identity records
+const result = await publishIdentity.execute(ctx, {})
+if (result.error) throw new Error(result.error)
+
+const after = await resolveBapId(ctx)
+console.log({ before, after })
+```
+
+The computed ID is deterministic before publication; the resolved ID becomes
+non-null only after the wallet tracks the on-chain ID output.
+
+### Exercise 3: Confirm a rotation preserves the BAP ID
+
+```typescript
+import { rotateIdentity } from '@1sat/actions'
+
+const before = await computeBapId(ctx)
+const rotated = await rotateIdentity.execute(ctx, {})
+if (rotated.error) throw new Error(rotated.error)
+const after = await computeBapId(ctx)
+
+console.log({ sameBapId: before === after, txid: rotated.txid })
 ```
 
 ## Best Practices
 
-1. **Never expose master keys**: Only use derived keys for operations
-2. **Use Type42 for new implementations**: Better privacy and simpler backups
-3. **Backup master keys securely**: Use bitcoin-backup with strong passphrases
-4. **Test derivation before mainnet**: Verify addresses match expected values
-5. **Document identity indices**: Track which index is used for what purpose
-6. **Separate identities by purpose**: Personal, professional, app-specific
-7. **Verify deterministic behavior**: Always test that derivation is consistent
+1. Keep BAP private keys inside the BRC-100 wallet.
+2. Use exactly `[1, "sigma"]` and `identity-{N}` for this implementation.
+3. Distinguish a computable BAP ID from a published BAP identity.
+4. Publish before general BAP signing; `identity-0` is not the fallback signer.
+5. Give encryption and application signing their own protocol namespaces.
 
 ## Common Pitfalls
 
-1. **Mixing Type42 and BIP32**: They produce different keys - choose one method
-2. **Forgetting identity index**: Track which index each identity uses
-3. **Exposing member keys**: Only signing key should be used in transactions
-4. **Incorrect invoice strings**: Case-sensitive, exact match required
-5. **Path validation errors**: BIP32 paths must follow exact format
+1. Treating a plain wallet address as an already-published BAP identity.
+2. Reusing `identity-0` for normal messages after sequence 1 exists.
+3. Copying legacy BIP32 or invoice strings into a BRC-100 wallet integration.
+4. Exporting WIFs when the wallet signing interface is sufficient.
+5. Assuming the current signing address is the stable BAP ID.
 
 ## Quiz Questions
 
 Test your understanding:
 
-1. What are the two levels in BAP's key derivation hierarchy?
-2. What invoice string is used for identity signing keys?
-3. What is the advantage of Type42 over BIP32?
-4. How many identities can be derived from one master key?
-5. What is the BAP protocol prefix in BIP32 paths?
-6. Why should member keys never be exposed?
-7. How is deterministic derivation verified?
-8. What is the purpose of encryption key derivation?
+1. Which protocol ID and key ID identify the BAP root key?
+2. Which key signs sequence 1, and which key does that record declare?
+3. Why does `computeBapId` not prove publication?
+4. What stays stable when `rotateIdentity` advances the sequence?
+5. Why should application code avoid reproducing the wallet's derivation?
+6. Why should encryption use a separate protocol namespace?
 
 ## Next Steps
 
-In the next lesson, we'll use these derived keys to create actual BAP identities and publish them to the blockchain. You'll learn:
+In the next lesson, we'll use the wallet-backed actions to publish BAP identities. You'll learn:
 - BAP transaction structure
-- Creating ID transactions
+- Publishing ID records with `publishIdentity`
 - Setting profile attributes
-- Using the bap CLI tool
+- Using the `1sat identity` CLI
 
 ## Additional Resources
 
@@ -443,4 +242,6 @@ In the next lesson, we'll use these derived keys to create actual BAP identities
 
 ---
 
- **Key Takeaway**: BAP's two-level key derivation enables self-sovereign identity with support for multiple personas, secure rotation, and cryptographic proof of ownership. Understanding this foundation is critical for implementing BAP correctly.
+**Key Takeaway**: In the current 1Sat implementation, the BRC-100 wallet owns
+derivation and custody. BAP uses `[1, "sigma"]` keys named `identity-{N}` to
+anchor a stable ID and rotate signing authority safely.

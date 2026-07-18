@@ -47,8 +47,8 @@ setInterval(async () => {
 ### Event Streaming Approach
 
 ```typescript
-// Connect once, receive events forever
-const eventSource = new EventSource('https://junglebus.gorillapool.io/v1/subscribe/address/1abc...')
+// Generic SSE example; JungleBus uses its official clients, shown in Lesson 9.2.
+const eventSource = new EventSource('https://api.example.com/events')
 
 eventSource.onmessage = (event) => {
   const transaction = JSON.parse(event.data)
@@ -64,14 +64,15 @@ eventSource.onmessage = (event) => {
 
 ## Server-Sent Events (SSE)
 
-SSE is the technology powering JungleBus and most blockchain streaming services.
+SSE is one possible streaming transport. JungleBus application code should use
+the official JavaScript or Go client rather than constructing EventSource URLs.
 
 ### How SSE Works
 
 ```
 Client                          Server
   |                               |
-  |--- GET /v1/subscribe -------->|
+  |--- GET /events -------------->|
   |<-- HTTP 200 OK ---------------|
   |<-- Content-Type: text/event-stream
   |                               |
@@ -151,11 +152,11 @@ eventSource.close()
 ```typescript
 import { EventSource } from 'eventsource'
 
-const eventSource = new EventSource('https://junglebus.gorillapool.io/v1/subscribe/mempool')
+const eventSource = new EventSource('https://api.example.com/events')
 
 eventSource.onmessage = (event) => {
   const tx = JSON.parse(event.data)
-  console.log(`[${tx.id}] ${tx.transaction.h}`)
+  console.log(`[${tx.id}] ${tx.transaction}`)
 }
 
 eventSource.onerror = (error) => {
@@ -202,13 +203,14 @@ ws.onmessage = (event) => {
 - Working with existing HTTP infrastructure
 - Blockchain transaction streaming
 
-**Why JungleBus Uses SSE:**
-- Transactions flow one direction (blockchain to client)
-- Built-in reconnection with Last-Event-ID
-- Works through corporate firewalls
-- Simpler than WebSocket for this use case
+**For JungleBus:** let `@gorillapool/js-junglebus` or `go-junglebus` manage the
+transport, authentication token, reconnection, and replay cursor.
 
 ## Event Streaming Patterns
+
+The following EventSource snippets are provider-neutral teaching examples, not
+JungleBus API calls. With JungleBus, create the address or protocol filter in
+the dashboard and pass its subscription ID to the official client.
 
 ### Pattern 1: Subscribe by Address
 
@@ -216,12 +218,12 @@ Monitor all transactions for a specific address:
 
 ```typescript
 const address = '1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa'
-const url = `https://junglebus.gorillapool.io/v1/subscribe/address/${address}`
+const url = `https://stream.example.com/address/${address}`
 
 const source = new EventSource(url)
 source.onmessage = (event) => {
   const tx = JSON.parse(event.data)
-  console.log(`Transaction: ${tx.transaction.h}`)
+  console.log(`Transaction: ${tx.id}`)
 }
 ```
 
@@ -236,7 +238,7 @@ Monitor all transactions matching a protocol pattern:
 
 ```typescript
 // Monitor all MAP (BMAP) transactions
-const url = 'https://junglebus.gorillapool.io/v1/subscribe/map'
+const url = 'https://stream.example.com/protocol/map'
 
 const source = new EventSource(url)
 source.onmessage = (event) => {
@@ -256,12 +258,12 @@ source.onmessage = (event) => {
 See all unconfirmed transactions:
 
 ```typescript
-const url = 'https://junglebus.gorillapool.io/v1/subscribe/mempool'
+const url = 'https://stream.example.com/mempool'
 
 const source = new EventSource(url)
 source.onmessage = (event) => {
   const tx = JSON.parse(event.data)
-  console.log(`Mempool tx: ${tx.transaction.h}`)
+  console.log(`Mempool tx: ${tx.id}`)
 }
 ```
 
@@ -278,7 +280,7 @@ Sync from a specific block then stream live:
 ```typescript
 // Start from block 800000
 const fromBlock = 800000
-const url = `https://junglebus.gorillapool.io/v1/subscribe/address/${address}?from=${fromBlock}`
+const url = `https://stream.example.com/address/${address}?from=${fromBlock}`
 
 const source = new EventSource(url)
 let isSyncing = true
@@ -373,7 +375,7 @@ source.onmessage = (event) => {
 ### Pattern 1: Direct Processing
 
 ```
-[JungleBus SSE] --> [Your App] --> [Database]
+[JungleBus client] --> [Your App] --> [Database]
 ```
 
 Simple, low latency, but limited scalability.
@@ -381,7 +383,7 @@ Simple, low latency, but limited scalability.
 ### Pattern 2: Queue-based
 
 ```
-[JungleBus SSE] --> [Message Queue] --> [Worker Pool] --> [Database]
+[JungleBus client] --> [Message Queue] --> [Worker Pool] --> [Database]
 ```
 
 Scalable, fault-tolerant, handles backpressure.
@@ -389,12 +391,15 @@ Scalable, fault-tolerant, handles backpressure.
 ### Pattern 3: Multi-stage Pipeline
 
 ```
-[JungleBus SSE] --> [Filter] --> [Parser] --> [Validator] --> [Storage]
+[JungleBus client] --> [Filter] --> [Parser] --> [Validator] --> [Storage]
 ```
 
 Separation of concerns, easy to optimize each stage.
 
 ## Real-world Example: Payment Processor
+
+This is non-runnable, provider-neutral SSE pseudocode. The runnable JungleBus
+version in Lesson 9.2 uses a dashboard subscription ID and `Subscribe(...)`.
 
 ```typescript
 import { EventSource } from 'eventsource'
@@ -423,7 +428,7 @@ class PaymentProcessor {
   }
 
   private startListening(address: string) {
-    const url = `https://junglebus.gorillapool.io/v1/subscribe/address/${address}`
+    const url = `https://stream.example.com/address/${address}`
     this.source = new EventSource(url)
 
     this.source.onmessage = (event) => {
@@ -432,7 +437,7 @@ class PaymentProcessor {
     }
 
     this.source.onerror = (error) => {
-      console.error('JungleBus connection error:', error)
+      console.error('Stream connection error:', error)
       // Auto-reconnects
     }
   }
@@ -451,7 +456,7 @@ class PaymentProcessor {
       if (output.satoshis >= expected.amount) {
         clearTimeout(expected.timeout)
         this.expectedPayments.delete(address)
-        expected.resolve(txData.transaction.h)
+        expected.resolve(txData.id)
       }
     })
   }
@@ -481,7 +486,7 @@ class SubscriptionManager {
     const key = `address:${address}`
 
     if (!this.connections.has(key)) {
-      const source = new EventSource(`https://junglebus.gorillapool.io/v1/subscribe/address/${address}`)
+      const source = new EventSource(`https://stream.example.com/address/${address}`)
       this.connections.set(key, source)
 
       source.onmessage = (event) => {
@@ -535,8 +540,8 @@ class ManagedEventSource {
 
 Event streaming is the foundation of modern real-time blockchain applications:
 
-- **SSE is ideal** for blockchain transaction streaming
-- **Automatic reconnection** makes SSE reliable
+- **Streaming clients** avoid wasteful polling for high-volume event feeds
+- **Official clients** should own JungleBus transport and reconnection
 - **Multiple subscription patterns** enable flexible architectures
 - **Proper error handling** is critical for production
 - **Queue-based processing** handles high-volume scenarios
@@ -546,7 +551,8 @@ The next lesson covers JungleBus specifically and how to create subscriptions fo
 ## Practice Exercises
 
 ### Exercise 1: Basic SSE Client
-Create an SSE client that connects to JungleBus mempool and logs all transactions.
+Create a generic SSE client against a local/example SSE server. Do not point an
+EventSource directly at JungleBus.
 
 ### Exercise 2: Address Monitor
 Build a script that monitors a specific address and sends a notification when a payment is received.
@@ -566,8 +572,8 @@ Implement error handling with exponential backoff for reconnections.
 5. When should you use WebSockets instead of SSE?
 6. How do you handle backpressure in event streaming?
 7. What are the three main SSE event fields?
-8. Why does JungleBus use SSE instead of WebSockets?
-9. How can you resume an SSE stream after disconnection?
+8. Why should application code use the official JungleBus client instead of constructing a transport URL?
+9. Which value controls historical replay in `Subscribe(subscriptionId, fromBlock, ...)`?
 10. What is the recommended approach for processing high-volume event streams?
 
 ## Additional Resources

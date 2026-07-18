@@ -106,7 +106,7 @@ console.log('Compressed:', compressedWif)
 
 // The compression flag affects the public key derivation
 const compressedPubKey = privateKey.toPublicKey()
-console.log('Compressed pubkey length:', compressedPubKey.toHex().length)
+console.log('Compressed pubkey length:', compressedPubKey.toDER('hex').length)
 // 66 characters (33 bytes * 2)
 
 // Note: @bsv/sdk uses compressed keys by default
@@ -201,10 +201,9 @@ const publicKey = privateKey.toPublicKey()
 
 // Create P2PKH locking script
 const p2pkh = new P2PKH()
-const lockingScript = p2pkh.lock(publicKey.toHex())
+const address = publicKey.toAddress()
+const lockingScript = p2pkh.lock(address)
 
-// Get the address
-const address = lockingScript.toAddress()
 console.log('P2PKH Address:', address)
 // Example: 1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa
 
@@ -269,7 +268,7 @@ const formats = {
   privateKeyBytes: privateKey.toArray(),
 
   // Public key formats
-  publicKeyHex: privateKey.toPublicKey().toHex(),
+  publicKeyHex: privateKey.toPublicKey().toDER('hex'),
   publicKeyDer: privateKey.toPublicKey().toDER(),
 
   // Address
@@ -304,7 +303,7 @@ const pk3 = PrivateKey.fromArray(new Uint8Array(32))
 const pk4 = PrivateKey.fromString('L5EZftvrYaSudiozVRzTqLcHLNDoVn7H5HSfM9BAN6tMJX8oTWz6')
 
 // Public key from hex
-const pubKey1 = PublicKey.fromHex('02a45894d4cc9424f779e4403f751cdce383d52a18b2f48fdf6467c097e5cdfc05')
+const pubKey1 = PublicKey.fromString('02a45894d4cc9424f779e4403f751cdce383d52a18b2f48fdf6467c097e5cdfc05')
 
 // Public key from DER
 const derBytes = new Uint8Array([/* DER encoded bytes */])
@@ -350,14 +349,14 @@ console.log(validateAddress('1InvalidChecksum')) // false
 ### Extracting Public Key Hash from Address
 
 ```typescript
-import { Address } from '@bsv/sdk'
+import { Utils } from '@bsv/sdk'
 
 const address = '1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa'
 
 // Get the public key hash (the 20-byte RIPEMD160 hash)
-const addr = Address.fromString(address)
-const pubKeyHash = addr.toHex()
-console.log('Public key hash:', pubKeyHash)
+const decoded = Utils.fromBase58Check(address)
+const pubKeyHash = decoded.data
+console.log('Public key hash:', Utils.toHex(pubKeyHash))
 
 // You can use this to create locking scripts
 ```
@@ -398,7 +397,7 @@ class AddressManager {
         bytes: this.privateKey.toArray()
       },
       publicKey: {
-        hex: this.publicKey.toHex(),
+        hex: this.publicKey.toDER('hex'),
         der: this.publicKey.toDER()
       },
       address: this.publicKey.toAddress()
@@ -549,7 +548,7 @@ class FormatConverter {
             hex: privateKey.toHex()
           },
           publicKey: {
-            hex: publicKey.toHex()
+            hex: publicKey.toDER('hex')
           },
           address: publicKey.toAddress()
         }

@@ -81,27 +81,26 @@ Provides structured metadata:
 ]
 ```
 
-### 3. AIP or SIGMA Protocol (Identity)
+### 3. AIP Protocol (Identity)
 
-Signs the content for attribution:
+The maintained `@1sat/actions` social-post action signs the preceding B:// and MAP
+fields with AIP:
 
 ```typescript
 // AIP (Author Identity Protocol)
 [
   '15PciHG22SNLQJXMoSUaWVi7WSqc7hCfva', // AIP prefix
   'BITCOIN_ECDSA',                       // Algorithm
-  paymentAddress,                        // Signing address
-  signature                              // ECDSA signature
-]
-
-// SIGMA (for 1Sat Ordinals compatibility)
-[
-  '1SigmaAXL5h53A1KpjJZAso9ejv9uYmKN',  // SIGMA prefix
-  'BITCOIN_ECDSA',                       // Algorithm
-  ordinalAddress,                        // Ordinal address
-  signature                              // ECDSA signature
+  identityAddress,                       // Signing address
+  compactSignature                       // Compact signature bytes
 ]
 ```
+
+SIGMA is a separate transaction-bound authorship protocol. Its identifier is the
+literal string `SIGMA`, and its usual wire fields are
+`SIGMA BSM <address> <compact-signature> <vin>`. The `BSM` field names the
+signature algorithm inside SIGMA; it does not make SIGMA the same as Bitcoin
+Signed Message.
 
 ### Complete BSocial Post Structure
 
@@ -109,156 +108,54 @@ Signs the content for attribution:
 OP_FALSE OP_RETURN
   | B:// Content
   | MAP Metadata
-  | AIP/SIGMA Signature
+  | AIP Signature
 ```
 
 ## Creating BSocial Posts
 
 ### Setting Up
 
+Install the action package and connect a BRC-100-compatible wallet. The resulting
+`ctx` is a `OneSatContext`; it supplies the wallet used for identity signing,
+funding, and broadcast.
+
+```bash
+bun add @1sat/actions
+```
+
 ```typescript
-import {
-  Transaction,
-  PrivateKey,
-  P2PKH,
-  Script,
-  Hash,
-  Signature
-} from '@bsv/sdk'
+import { createSocialPost, type OneSatContext } from '@1sat/actions'
 
-// Load your identity key
-const identityKey = PrivateKey.fromWif(process.env.IDENTITY_WIF)
-const paymentKey = PrivateKey.fromWif(process.env.PAYMENT_WIF)
-
-const identityAddress = identityKey.toAddress().toString()
-const paymentAddress = paymentKey.toAddress().toString()
+declare const ctx: OneSatContext
 ```
 
 ### Simple Text Post
 
 ```typescript
-interface PostData {
-  content: string
-  app?: string
-  type?: string
-}
+const result = await createSocialPost.execute(ctx, {
+  app: '1sat-university',
+  content: 'Learning BSocial on BSV',
+  contentType: 'text/plain',
+  tags: ['bsv', 'education']
+})
 
-const createBSocialPost = async (data: PostData, utxos: UTXO[]) => {
-  const { content, app = 'bsocial', type = 'post' } = data
-
-  // 1. Build the script with all protocols
-  const script = new Script()
-  script.writeOpCode(Script.OpCode.OP_FALSE)
-  script.writeOpCode(Script.OpCode.OP_RETURN)
-
-  // B:// Protocol - Content
-  const bPrefix = '19HxigV4QyBv3tHpQVcUEQyq1pzZVdoAut'
-  script.writeBuffer(Buffer.from(bPrefix, 'utf8'))
-  script.writeBuffer(Buffer.from(content, 'utf8'))
-  script.writeBuffer(Buffer.from('text/plain', 'utf8'))
-  script.writeBuffer(Buffer.from('utf8', 'utf8'))
-
-  // MAP Protocol - Metadata
-  const mapPrefix = '1PuQa7K62MiKCtssSLKy1kh56WWU7MtUR5'
-  script.writeBuffer(Buffer.from(mapPrefix, 'utf8'))
-  script.writeBuffer(Buffer.from('SET', 'utf8'))
-  script.writeBuffer(Buffer.from('app', 'utf8'))
-  script.writeBuffer(Buffer.from(app, 'utf8'))
-  script.writeBuffer(Buffer.from('type', 'utf8'))
-  script.writeBuffer(Buffer.from(type, 'utf8'))
-  script.writeBuffer(Buffer.from('context', 'utf8'))
-  script.writeBuffer(Buffer.from('tx', 'utf8'))
-  script.writeBuffer(Buffer.from('timestamp', 'utf8'))
-  script.writeBuffer(Buffer.from(Date.now().toString(), 'utf8'))
-
-  // 2. Create transaction (before signing for AIP)
-  const tx = new Transaction()
-  tx.from(utxos)
-  tx.to(paymentAddress, 1) // Change output
-  tx.addOutput({
-    satoshis: 0,
-    script: script
-  })
-
-  // 3. Sign transaction for AIP signature
-  tx.sign(paymentKey)
-
-  // 4. Calculate AIP signature
-  const aipSignature = calculateAIPSignature(tx, identityKey)
-
-  // 5. Add AIP protocol to script
-  const aipPrefix = '15PciHG22SNLQJXMoSUaWVi7WSqc7hCfva'
-  script.writeBuffer(Buffer.from(aipPrefix, 'utf8'))
-  script.writeBuffer(Buffer.from('BITCOIN_ECDSA', 'utf8'))
-  script.writeBuffer(Buffer.from(identityAddress, 'utf8'))
-  script.writeBuffer(Buffer.from(aipSignature, 'base64'))
-
-  return tx
-}
-
-// Calculate AIP signature
-const calculateAIPSignature = (tx: Transaction, privateKey: PrivateKey): string => {
-  // Get transaction preimage (excluding signatures)
-  const preimage = tx.toHex()
-
-  // Hash the preimage
-  const hash = Hash.sha256(Buffer.from(preimage, 'hex'))
-
-  // Sign with identity key
-  const signature = privateKey.sign(hash)
-
-  return signature.toCompact().toString('base64')
-}
+if (result.error) throw new Error(result.error)
+console.log(result.txid)
 ```
+
+The action builds B:// + MAP, applies an AIP signature with the current BAP identity,
+creates the funded wallet action, and broadcasts it.
 
 ### Rich Content Post (Images, Video)
 
-```typescript
-interface MediaPostData {
-  text: string
-  mediaUrl: string
-  mediaType: string // 'image/png', 'video/mp4', etc.
-  app?: string
-}
+The current social action accepts `text/plain` or `text/markdown`. Put a media URL
+in Markdown when you want a post to refer to media:
 
-const createMediaPost = async (data: MediaPostData, utxos: UTXO[]) => {
-  const { text, mediaUrl, mediaType, app = 'bsocial' } = data
-
-  const script = new Script()
-  script.writeOpCode(Script.OpCode.OP_FALSE)
-  script.writeOpCode(Script.OpCode.OP_RETURN)
-
-  // B:// Protocol - Text content
-  const bPrefix = '19HxigV4QyBv3tHpQVcUEQyq1pzZVdoAut'
-  script.writeBuffer(Buffer.from(bPrefix, 'utf8'))
-  script.writeBuffer(Buffer.from(text, 'utf8'))
-  script.writeBuffer(Buffer.from('text/plain', 'utf8'))
-  script.writeBuffer(Buffer.from('utf8', 'utf8'))
-
-  // MAP Protocol - Metadata with media
-  const mapPrefix = '1PuQa7K62MiKCtssSLKy1kh56WWU7MtUR5'
-  script.writeBuffer(Buffer.from(mapPrefix, 'utf8'))
-  script.writeBuffer(Buffer.from('SET', 'utf8'))
-  script.writeBuffer(Buffer.from('app', 'utf8'))
-  script.writeBuffer(Buffer.from(app, 'utf8'))
-  script.writeBuffer(Buffer.from('type', 'utf8'))
-  script.writeBuffer(Buffer.from('post', 'utf8'))
-  script.writeBuffer(Buffer.from('url', 'utf8'))
-  script.writeBuffer(Buffer.from(mediaUrl, 'utf8'))
-  script.writeBuffer(Buffer.from('mediaType', 'utf8'))
-  script.writeBuffer(Buffer.from(mediaType, 'utf8'))
-  script.writeBuffer(Buffer.from('timestamp', 'utf8'))
-  script.writeBuffer(Buffer.from(Date.now().toString(), 'utf8'))
-
-  // Continue with transaction and AIP as before...
-  const tx = new Transaction()
-    .from(utxos)
-    .to(paymentAddress, 1)
-    .addOutput({ satoshis: 0, script })
-    .sign(paymentKey)
-
-  return tx
-}
+```bash
+1sat social post \
+  --content "![course diagram](https://example.com/diagram.png)" \
+  --content-type text/markdown \
+  --app 1sat-university
 ```
 
 ## Creating Replies
@@ -266,259 +163,63 @@ const createMediaPost = async (data: MediaPostData, utxos: UTXO[]) => {
 Replies reference the parent post's transaction ID:
 
 ```typescript
-interface ReplyData {
-  content: string
-  parentTxid: string // Transaction ID of post being replied to
-  app?: string
-}
+import {
+  BSocial,
+  BSocialActionType,
+  BSocialContext,
+  PrivateKeySigner
+} from '@1sat/templates'
 
-const createReply = async (data: ReplyData, utxos: UTXO[]) => {
-  const { content, parentTxid, app = 'bsocial' } = data
-
-  const script = new Script()
-  script.writeOpCode(Script.OpCode.OP_FALSE)
-  script.writeOpCode(Script.OpCode.OP_RETURN)
-
-  // B:// Protocol - Reply content
-  const bPrefix = '19HxigV4QyBv3tHpQVcUEQyq1pzZVdoAut'
-  script.writeBuffer(Buffer.from(bPrefix, 'utf8'))
-  script.writeBuffer(Buffer.from(content, 'utf8'))
-  script.writeBuffer(Buffer.from('text/plain', 'utf8'))
-  script.writeBuffer(Buffer.from('utf8', 'utf8'))
-
-  // MAP Protocol - Reply metadata
-  const mapPrefix = '1PuQa7K62MiKCtssSLKy1kh56WWU7MtUR5'
-  script.writeBuffer(Buffer.from(mapPrefix, 'utf8'))
-  script.writeBuffer(Buffer.from('SET', 'utf8'))
-  script.writeBuffer(Buffer.from('app', 'utf8'))
-  script.writeBuffer(Buffer.from(app, 'utf8'))
-  script.writeBuffer(Buffer.from('type', 'utf8'))
-  script.writeBuffer(Buffer.from('reply', 'utf8'))
-  script.writeBuffer(Buffer.from('tx', 'utf8')) // Parent reference key
-  script.writeBuffer(Buffer.from(parentTxid, 'utf8')) // Parent txid
-  script.writeBuffer(Buffer.from('timestamp', 'utf8'))
-  script.writeBuffer(Buffer.from(Date.now().toString(), 'utf8'))
-
-  const tx = new Transaction()
-    .from(utxos)
-    .to(paymentAddress, 1)
-    .addOutput({ satoshis: 0, script })
-    .sign(paymentKey)
-
-  const aipSignature = calculateAIPSignature(tx, identityKey)
-
-  // Add AIP
-  const aipPrefix = '15PciHG22SNLQJXMoSUaWVi7WSqc7hCfva'
-  script.writeBuffer(Buffer.from(aipPrefix, 'utf8'))
-  script.writeBuffer(Buffer.from('BITCOIN_ECDSA', 'utf8'))
-  script.writeBuffer(Buffer.from(identityAddress, 'utf8'))
-  script.writeBuffer(Buffer.from(aipSignature, 'base64'))
-
-  return tx
-}
+const replyScript = await BSocial.createPost({
+  app: 'bsocial',
+  type: BSocialActionType.POST,
+  content: 'Great post!',
+  context: BSocialContext.TX,
+  contextValue: parentTxid,
+  mediaType: 'text/plain',
+  encoding: 'utf-8'
+}, undefined, new PrivateKeySigner(identityKey))
 ```
+
+This creates the protocol script. Funding and broadcast should go through a wallet
+action; do not bolt a bsv.js-style fluent transaction builder onto it.
 
 ## Creating Likes
 
 Likes are minimal transactions referencing the liked content:
 
 ```typescript
-interface LikeData {
-  txid: string // Transaction ID being liked
-  emoji?: string // Optional: '', '', etc.
-  app?: string
-}
-
-const createLike = async (data: LikeData, utxos: UTXO[]) => {
-  const { txid, emoji = '', app = 'bsocial' } = data
-
-  const script = new Script()
-  script.writeOpCode(Script.OpCode.OP_FALSE)
-  script.writeOpCode(Script.OpCode.OP_RETURN)
-
-  // MAP Protocol - Like metadata (no B:// needed for likes)
-  const mapPrefix = '1PuQa7K62MiKCtssSLKy1kh56WWU7MtUR5'
-  script.writeBuffer(Buffer.from(mapPrefix, 'utf8'))
-  script.writeBuffer(Buffer.from('SET', 'utf8'))
-  script.writeBuffer(Buffer.from('app', 'utf8'))
-  script.writeBuffer(Buffer.from(app, 'utf8'))
-  script.writeBuffer(Buffer.from('type', 'utf8'))
-  script.writeBuffer(Buffer.from('like', 'utf8'))
-  script.writeBuffer(Buffer.from('tx', 'utf8'))
-  script.writeBuffer(Buffer.from(txid, 'utf8'))
-  script.writeBuffer(Buffer.from('emoji', 'utf8'))
-  script.writeBuffer(Buffer.from(emoji, 'utf8'))
-  script.writeBuffer(Buffer.from('timestamp', 'utf8'))
-  script.writeBuffer(Buffer.from(Date.now().toString(), 'utf8'))
-
-  const tx = new Transaction()
-    .from(utxos)
-    .to(paymentAddress, 1)
-    .addOutput({ satoshis: 0, script })
-    .sign(paymentKey)
-
-  const aipSignature = calculateAIPSignature(tx, identityKey)
-
-  // Add AIP
-  const aipPrefix = '15PciHG22SNLQJXMoSUaWVi7WSqc7hCfva'
-  script.writeBuffer(Buffer.from(aipPrefix, 'utf8'))
-  script.writeBuffer(Buffer.from('BITCOIN_ECDSA', 'utf8'))
-  script.writeBuffer(Buffer.from(identityAddress, 'utf8'))
-  script.writeBuffer(Buffer.from(aipSignature, 'base64'))
-
-  return tx
-}
+const likeScript = await BSocial.createLike({
+  app: 'bsocial',
+  type: BSocialActionType.LIKE,
+  txid: likedTxid
+}, new PrivateKeySigner(identityKey))
 ```
 
 ## Creating Reposts
 
-Reposts share existing content to your timeline:
-
-```typescript
-interface RepostData {
-  txid: string // Transaction ID being reposted
-  comment?: string // Optional comment
-  app?: string
-}
-
-const createRepost = async (data: RepostData, utxos: UTXO[]) => {
-  const { txid, comment, app = 'bsocial' } = data
-
-  const script = new Script()
-  script.writeOpCode(Script.OpCode.OP_FALSE)
-  script.writeOpCode(Script.OpCode.OP_RETURN)
-
-  // B:// Protocol - Optional comment
-  if (comment) {
-    const bPrefix = '19HxigV4QyBv3tHpQVcUEQyq1pzZVdoAut'
-    script.writeBuffer(Buffer.from(bPrefix, 'utf8'))
-    script.writeBuffer(Buffer.from(comment, 'utf8'))
-    script.writeBuffer(Buffer.from('text/plain', 'utf8'))
-    script.writeBuffer(Buffer.from('utf8', 'utf8'))
-  }
-
-  // MAP Protocol - Repost metadata
-  const mapPrefix = '1PuQa7K62MiKCtssSLKy1kh56WWU7MtUR5'
-  script.writeBuffer(Buffer.from(mapPrefix, 'utf8'))
-  script.writeBuffer(Buffer.from('SET', 'utf8'))
-  script.writeBuffer(Buffer.from('app', 'utf8'))
-  script.writeBuffer(Buffer.from(app, 'utf8'))
-  script.writeBuffer(Buffer.from('type', 'utf8'))
-  script.writeBuffer(Buffer.from('repost', 'utf8'))
-  script.writeBuffer(Buffer.from('tx', 'utf8'))
-  script.writeBuffer(Buffer.from(txid, 'utf8'))
-  script.writeBuffer(Buffer.from('timestamp', 'utf8'))
-  script.writeBuffer(Buffer.from(Date.now().toString(), 'utf8'))
-
-  const tx = new Transaction()
-    .from(utxos)
-    .to(paymentAddress, 1)
-    .addOutput({ satoshis: 0, script })
-    .sign(paymentKey)
-
-  const aipSignature = calculateAIPSignature(tx, identityKey)
-
-  // Add AIP
-  const aipPrefix = '15PciHG22SNLQJXMoSUaWVi7WSqc7hCfva'
-  script.writeBuffer(Buffer.from(aipPrefix, 'utf8'))
-  script.writeBuffer(Buffer.from('BITCOIN_ECDSA', 'utf8'))
-  script.writeBuffer(Buffer.from(identityAddress, 'utf8'))
-  script.writeBuffer(Buffer.from(aipSignature, 'base64'))
-
-  return tx
-}
-```
+The current `@1sat/templates` action enum does not define a `repost` action. Do not
+invent a wire type and assume indexers will recognize it. A quoting application can
+publish a normal post with `context: BSocialContext.TX` and the referenced transaction
+ID, after confirming that convention with its consumers.
 
 ## Following and Unfollowing
 
 ### Follow User
 
 ```typescript
-interface FollowData {
-  followAddress: string // Bitcoin address of user to follow
-  app?: string
-}
-
-const createFollow = async (data: FollowData, utxos: UTXO[]) => {
-  const { followAddress, app = 'bsocial' } = data
-
-  const script = new Script()
-  script.writeOpCode(Script.OpCode.OP_FALSE)
-  script.writeOpCode(Script.OpCode.OP_RETURN)
-
-  // MAP Protocol - Follow metadata
-  const mapPrefix = '1PuQa7K62MiKCtssSLKy1kh56WWU7MtUR5'
-  script.writeBuffer(Buffer.from(mapPrefix, 'utf8'))
-  script.writeBuffer(Buffer.from('SET', 'utf8'))
-  script.writeBuffer(Buffer.from('app', 'utf8'))
-  script.writeBuffer(Buffer.from(app, 'utf8'))
-  script.writeBuffer(Buffer.from('type', 'utf8'))
-  script.writeBuffer(Buffer.from('follow', 'utf8'))
-  script.writeBuffer(Buffer.from('address', 'utf8'))
-  script.writeBuffer(Buffer.from(followAddress, 'utf8'))
-  script.writeBuffer(Buffer.from('timestamp', 'utf8'))
-  script.writeBuffer(Buffer.from(Date.now().toString(), 'utf8'))
-
-  const tx = new Transaction()
-    .from(utxos)
-    .to(paymentAddress, 1)
-    .addOutput({ satoshis: 0, script })
-    .sign(paymentKey)
-
-  const aipSignature = calculateAIPSignature(tx, identityKey)
-
-  // Add AIP
-  const aipPrefix = '15PciHG22SNLQJXMoSUaWVi7WSqc7hCfva'
-  script.writeBuffer(Buffer.from(aipPrefix, 'utf8'))
-  script.writeBuffer(Buffer.from('BITCOIN_ECDSA', 'utf8'))
-  script.writeBuffer(Buffer.from(identityAddress, 'utf8'))
-  script.writeBuffer(Buffer.from(aipSignature, 'base64'))
-
-  return tx
-}
+const followScript = await BSocial.createFollow({
+  app: 'bsocial',
+  type: BSocialActionType.FOLLOW,
+  bapId: followedBapId
+}, new PrivateKeySigner(identityKey))
 ```
 
 ### Unfollow User
 
-```typescript
-const createUnfollow = async (data: FollowData, utxos: UTXO[]) => {
-  const { followAddress, app = 'bsocial' } = data
-
-  const script = new Script()
-  script.writeOpCode(Script.OpCode.OP_FALSE)
-  script.writeOpCode(Script.OpCode.OP_RETURN)
-
-  // MAP Protocol - Unfollow metadata
-  const mapPrefix = '1PuQa7K62MiKCtssSLKy1kh56WWU7MtUR5'
-  script.writeBuffer(Buffer.from(mapPrefix, 'utf8'))
-  script.writeBuffer(Buffer.from('SET', 'utf8'))
-  script.writeBuffer(Buffer.from('app', 'utf8'))
-  script.writeBuffer(Buffer.from(app, 'utf8'))
-  script.writeBuffer(Buffer.from('type', 'utf8'))
-  script.writeBuffer(Buffer.from('unfollow', 'utf8'))
-  script.writeBuffer(Buffer.from('address', 'utf8'))
-  script.writeBuffer(Buffer.from(followAddress, 'utf8'))
-  script.writeBuffer(Buffer.from('timestamp', 'utf8'))
-  script.writeBuffer(Buffer.from(Date.now().toString(), 'utf8'))
-
-  const tx = new Transaction()
-    .from(utxos)
-    .to(paymentAddress, 1)
-    .addOutput({ satoshis: 0, script })
-    .sign(paymentKey)
-
-  const aipSignature = calculateAIPSignature(tx, identityKey)
-
-  // Add AIP
-  const aipPrefix = '15PciHG22SNLQJXMoSUaWVi7WSqc7hCfva'
-  script.writeBuffer(Buffer.from(aipPrefix, 'utf8'))
-  script.writeBuffer(Buffer.from('BITCOIN_ECDSA', 'utf8'))
-  script.writeBuffer(Buffer.from(identityAddress, 'utf8'))
-  script.writeBuffer(Buffer.from(aipSignature, 'base64'))
-
-  return tx
-}
-```
+The current template exports the `UNFOLLOW` enum value but no matching helper that
+serializes the followed BAP ID. Treat unfollow construction as unsupported until the
+template API supplies that wire path; do not hand-roll a different `address` field.
 
 ## Reading BSocial Feeds
 
@@ -721,76 +422,28 @@ const parseBSocialTx = (tx: any): BSocialPost | null => {
 ### Complete Example: Micro-Blogging App
 
 ```typescript
-import { Transaction, PrivateKey, P2PKH, Script } from '@bsv/sdk'
+import {
+  createSocialPost,
+  type OneSatContext
+} from '@1sat/actions'
 
 class BSocialClient {
-  private identityKey: PrivateKey
-  private paymentKey: PrivateKey
-  private apiUrl = 'https://api.sigmaidentity.com/api/v1'
+  constructor(private readonly ctx: OneSatContext) {}
 
-  constructor(identityWif: string, paymentWif: string) {
-    this.identityKey = PrivateKey.fromWif(identityWif)
-    this.paymentKey = PrivateKey.fromWif(paymentWif)
-  }
-
-  // Post creation
   async post(content: string): Promise<string> {
-    const utxos = await this.getUTXOs()
-    const tx = await createBSocialPost(
-      { content, app: 'myblog' },
-      utxos
-    )
-
-    const txid = await this.broadcast(tx)
-    return txid
-  }
-
-  // Reply to post
-  async reply(parentTxid: string, content: string): Promise<string> {
-    const utxos = await this.getUTXOs()
-    const tx = await createReply(
-      { content, parentTxid, app: 'myblog' },
-      utxos
-    )
-
-    const txid = await this.broadcast(tx)
-    return txid
-  }
-
-  // Like post
-  async like(txid: string, emoji = ''): Promise<string> {
-    const utxos = await this.getUTXOs()
-    const tx = await createLike(
-      { txid, emoji, app: 'myblog' },
-      utxos
-    )
-
-    const likeTxid = await this.broadcast(tx)
-    return likeTxid
-  }
-
-  // Follow user
-  async follow(address: string): Promise<string> {
-    const utxos = await this.getUTXOs()
-    const tx = await createFollow(
-      { followAddress: address, app: 'myblog' },
-      utxos
-    )
-
-    const txid = await this.broadcast(tx)
-    return txid
+    const result = await createSocialPost.execute(this.ctx, {
+      app: 'myblog',
+      content,
+      contentType: 'text/plain'
+    })
+    if (result.error) throw new Error(result.error)
+    if (!result.txid) throw new Error('No transaction ID returned')
+    return result.txid
   }
 
   // Get user feed
-  async getFeed(address?: string, limit = 50): Promise<BSocialPost[]> {
-    const targetAddress = address || this.identityKey.toAddress().toString()
-    return await buildUserFeed(targetAddress, limit)
-  }
-
-  // Get timeline (following)
-  async getTimeline(limit = 100): Promise<BSocialPost[]> {
-    const userAddress = this.identityKey.toAddress().toString()
-    return await buildFollowingTimeline(userAddress, limit)
+  async getFeed(address: string, limit = 50): Promise<BSocialPost[]> {
+    return buildUserFeed(address, limit)
   }
 
   // Real-time subscription
@@ -798,53 +451,18 @@ class BSocialClient {
     await subscribeToSocial(callback)
   }
 
-  // Helper: Get UTXOs
-  private async getUTXOs() {
-    const address = this.paymentKey.toAddress().toString()
-    const response = await fetch(
-      `https://api.whatsonchain.com/v1/bsv/main/address/${address}/unspent`
-    )
-    return await response.json()
-  }
-
-  // Helper: Broadcast transaction
-  private async broadcast(tx: Transaction): Promise<string> {
-    const response = await fetch(
-      'https://api.whatsonchain.com/v1/bsv/main/tx/raw',
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ txhex: tx.toHex() })
-      }
-    )
-
-    const result = await response.json()
-    if (!result.txid && result.error) {
-      throw new Error(result.error)
-    }
-
-    return result.txid || result
-  }
 }
 
 // Usage
-const client = new BSocialClient(
-  process.env.IDENTITY_WIF!,
-  process.env.PAYMENT_WIF!
-)
+declare const ctx: OneSatContext
+const client = new BSocialClient(ctx)
 
 // Post to blockchain
 const txid = await client.post('Hello BSocial!')
 console.log('Posted:', txid)
 
-// Reply to post
-await client.reply(txid, 'First reply!')
-
-// Like the post
-await client.like(txid, '')
-
 // Get your feed
-const feed = await client.getFeed()
+const feed = await client.getFeed(authorAddress)
 console.log('Your posts:', feed)
 
 // Subscribe to real-time updates
@@ -886,17 +504,15 @@ const paymentKey = PrivateKey.fromWif(process.env.PAYMENT_WIF)
 ### 3. Fee Optimization
 
 ```typescript
-// Batch operations when possible
-const batchPosts = async (posts: string[]) => {
-  const tx = new Transaction()
-
-  for (const content of posts) {
-    const script = buildBSocialScript(content)
-    tx.addOutput({ satoshis: 0, script })
-  }
-
-  // Single transaction for multiple posts
-  return tx
+// Publish through the action so each post gets the correct AIP signature,
+// wallet funding, and broadcast lifecycle.
+const results = []
+for (const content of posts) {
+  results.push(await createSocialPost.execute(ctx, {
+    app: 'myblog',
+    content,
+    contentType: 'text/plain'
+  }))
 }
 ```
 
@@ -1045,7 +661,7 @@ Test your BSocial knowledge:
 
 1. **What three protocols make up a BSocial post?**
    - a) B://, MAP, HTTP
-   - b) B://, MAP, AIP/SIGMA
+   - b) B://, MAP, AIP
    - c) MAP, AIP, P2PKH
    - d) B://, AIP, HTTPS
 
@@ -1065,7 +681,7 @@ Test your BSocial knowledge:
    - a) 1PuQa7K62MiKCtssSLKy1kh56WWU7MtUR5
    - b) 19HxigV4QyBv3tHpQVcUEQyq1pzZVdoAut
    - c) 15PciHG22SNLQJXMoSUaWVi7WSqc7hCfva
-   - d) 1SigmaAXL5h53A1KpjJZAso9ejv9uYmKN
+   - d) SIGMA
 
 5. **Which API provides indexed BSocial data?**
    - a) WhatsOnChain
@@ -1079,7 +695,7 @@ Test your BSocial knowledge:
    - c) JungleBus streaming
    - d) Long polling
 
-7. **What does AIP/SIGMA provide?**
+7. **What does AIP provide in a social post?**
    - a) Content encryption
    - b) Author attribution via signature
    - c) Fee calculation
@@ -1109,7 +725,7 @@ Test your BSocial knowledge:
 
 In this lesson, you learned:
 
-- BSocial protocol structure (B://, MAP, AIP/SIGMA)
+- BSocial protocol structure (B://, MAP, AIP)
 - Creating posts, replies, likes, and reposts
 - Following/unfollowing users
 - Reading feeds from Sigma Identity API

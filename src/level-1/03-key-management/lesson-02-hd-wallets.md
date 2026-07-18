@@ -200,48 +200,44 @@ m/44'/0'/0'/0/2 = Third receiving address
 ### Generating a Master Key from Seed
 
 ```typescript
-import { HD } from '@bsv/sdk'
+import { HD, Mnemonic, Utils } from '@bsv/sdk'
 
 // Generate from mnemonic (we'll cover this in Lesson 3.5)
 const mnemonic = 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about'
 
-// Create HD key from mnemonic
-const masterKey = HD.fromMnemonic(mnemonic)
+const seed = Mnemonic.fromString(mnemonic).toSeed()
+const masterKey = HD.fromSeed(seed)
 
 console.log('Master Private Key:', masterKey.privKey?.toWif())
-console.log('Master Public Key:', masterKey.pubKey?.toHex())
-console.log('Chain Code:', Buffer.from(masterKey.chainCode).toString('hex'))
+console.log('Master Public Key:', masterKey.pubKey?.toDER('hex'))
+console.log('Chain Code:', Utils.toHex(masterKey.chainCode))
 ```
 
 ### Deriving Child Keys
 
 ```typescript
-import { HD } from '@bsv/sdk'
+import { HD, Mnemonic } from '@bsv/sdk'
 
-const masterKey = HD.fromMnemonic(mnemonic)
+const masterKey = HD.fromSeed(Mnemonic.fromString(mnemonic).toSeed())
 
-// Derive following BIP44 path: m/44'/0'/0'/0/0
-const purpose = masterKey.derive(44, true)    // 44' (hardened)
-const coinType = purpose.derive(0, true)      // 0' (BSV)
-const account = coinType.derive(0, true)      // 0' (first account)
-const change = account.derive(0, false)       // 0 (receiving)
-const address = change.derive(0, false)       // 0 (first address)
+// Derive the BIP44 path in one call
+const address = masterKey.derive("m/44'/0'/0'/0/0")
 
 console.log('Address Private Key:', address.privKey?.toWif())
-console.log('Address Public Key:', address.pubKey?.toHex())
+console.log('Address Public Key:', address.pubKey?.toDER('hex'))
 ```
 
-### Using derivePath for Convenience
+### Deriving with a Path String
 
 ```typescript
-import { HD } from '@bsv/sdk'
+import { HD, Mnemonic } from '@bsv/sdk'
 
-const masterKey = HD.fromMnemonic(mnemonic)
+const masterKey = HD.fromSeed(Mnemonic.fromString(mnemonic).toSeed())
 
 // Derive using path string (much cleaner!)
-const firstAddress = masterKey.derivePath("m/44'/0'/0'/0/0")
-const secondAddress = masterKey.derivePath("m/44'/0'/0'/0/1")
-const changeAddress = masterKey.derivePath("m/44'/0'/0'/1/0")
+const firstAddress = masterKey.derive("m/44'/0'/0'/0/0")
+const secondAddress = masterKey.derive("m/44'/0'/0'/0/1")
+const changeAddress = masterKey.derive("m/44'/0'/0'/1/0")
 
 console.log('First receiving:', firstAddress.privKey?.toWif())
 console.log('Second receiving:', secondAddress.privKey?.toWif())
@@ -251,20 +247,20 @@ console.log('First change:', changeAddress.privKey?.toWif())
 ### Extended Keys (xprv, xpub)
 
 ```typescript
-import { HD } from '@bsv/sdk'
+import { HD, Mnemonic } from '@bsv/sdk'
 
-const masterKey = HD.fromMnemonic(mnemonic)
+const masterKey = HD.fromSeed(Mnemonic.fromString(mnemonic).toSeed())
 
 // Get account-level extended keys
-const account = masterKey.derivePath("m/44'/0'/0'")
+const account = masterKey.derive("m/44'/0'/0'")
 
 // Export extended private key (xprv)
-const xprv = account.toExtendedPrivateKey()
+const xprv = account.toString()
 console.log('Extended Private Key:', xprv)
 // Example: xprv9s21ZrQH143K3GJpoapnV8SFfukcVBSfeCficPSGfubmSFDxo1kuHnLisriDvSnRRuL2Qrg5ggqHKNVpxR86QEC8w35uxmGoggxtQTPvfUu
 
 // Export extended public key (xpub)
-const xpub = account.toExtendedPublicKey()
+const xpub = account.toPublic().toString()
 console.log('Extended Public Key:', xpub)
 // Example: xpub661MyMwAqRbcFkPHucMnrGNzDwb6teAX1RbKQmqtEF8kK3Z7LZ59qafCjB9eCLXVXqZP3nBaLRLr8u9kv9T5uZSHZkzhNuWExuoHrb8DM45
 ```
@@ -277,14 +273,14 @@ import { HD } from '@bsv/sdk'
 // In a watch-only wallet, you only have the xpub (no private keys)
 const xpub = 'xpub661MyMwAqRbcFkPHucMnrGNzDwb6teAX1RbKQmqtEF8kK3Z7LZ59qafCjB9eCLXVXqZP3nBaLRLr8u9kv9T5uZSHZkzhNuWExuoHrb8DM45'
 
-const accountPubKey = HD.fromExtendedPublicKey(xpub)
+const accountPubKey = HD.fromString(xpub)
 
 // Can derive child public keys (addresses to watch)
-const firstAddress = accountPubKey.derivePath("m/0/0")
-const secondAddress = accountPubKey.derivePath("m/0/1")
+const firstAddress = accountPubKey.derive("m/0/0")
+const secondAddress = accountPubKey.derive("m/0/1")
 
-console.log('First address pubkey:', firstAddress.pubKey?.toHex())
-console.log('Second address pubkey:', secondAddress.pubKey?.toHex())
+console.log('First address pubkey:', firstAddress.pubKey?.toDER('hex'))
+console.log('Second address pubkey:', secondAddress.pubKey?.toDER('hex'))
 
 // But cannot derive private keys!
 console.log('Private key:', firstAddress.privKey) // undefined
@@ -293,14 +289,14 @@ console.log('Private key:', firstAddress.privKey) // undefined
 ## Building an HD Wallet Manager
 
 ```typescript
-import { HD, PrivateKey, PublicKey } from '@bsv/sdk'
+import { HD, Mnemonic, PrivateKey, PublicKey } from '@bsv/sdk'
 
 class HDWallet {
   private masterKey: HD
   private accountIndex: number
 
   constructor(mnemonic: string, accountIndex: number = 0) {
-    this.masterKey = HD.fromMnemonic(mnemonic)
+    this.masterKey = HD.fromSeed(Mnemonic.fromString(mnemonic).toSeed())
     this.accountIndex = accountIndex
   }
 
@@ -313,7 +309,7 @@ class HDWallet {
     path: string
   } {
     const path = `m/44'/0'/${this.accountIndex}'/0/${index}`
-    const derived = this.masterKey.derivePath(path)
+    const derived = this.masterKey.derive(path)
 
     if (!derived.privKey || !derived.pubKey) {
       throw new Error('Failed to derive key')
@@ -335,7 +331,7 @@ class HDWallet {
     path: string
   } {
     const path = `m/44'/0'/${this.accountIndex}'/1/${index}`
-    const derived = this.masterKey.derivePath(path)
+    const derived = this.masterKey.derive(path)
 
     if (!derived.privKey || !derived.pubKey) {
       throw new Error('Failed to derive key')
@@ -352,8 +348,8 @@ class HDWallet {
    * Get account extended public key (for watch-only wallet)
    */
   getAccountXpub(): string {
-    const account = this.masterKey.derivePath(`m/44'/0'/${this.accountIndex}'`)
-    return account.toExtendedPublicKey()
+    const account = this.masterKey.derive(`m/44'/0'/${this.accountIndex}'`)
+    return account.toPublic().toString()
   }
 
   /**
@@ -372,7 +368,7 @@ class HDWallet {
       addresses.push({
         index: i,
         privateKey: addr.privateKey.toWif(),
-        publicKey: addr.publicKey.toHex(),
+        publicKey: addr.publicKey.toDER('hex'),
         path: addr.path
       })
     }
@@ -388,7 +384,7 @@ const wallet = new HDWallet(
 
 // Get first receiving address
 const addr0 = wallet.getReceivingAddress(0)
-console.log('First address:', addr0.publicKey.toHex())
+console.log('First address:', addr0.publicKey.toDER('hex'))
 console.log('Derivation path:', addr0.path)
 
 // Get multiple addresses for gap limit scanning
@@ -435,7 +431,7 @@ Different Bitcoin applications use different derivation paths:
 Create an HD wallet that generates addresses for different purposes:
 
 ```typescript
-import { HD } from '@bsv/sdk'
+import { HD, Mnemonic } from '@bsv/sdk'
 
 /**
  * Exercise: Multi-Purpose HD Wallet
@@ -451,7 +447,7 @@ class MultiPurposeWallet {
   private master: HD
 
   constructor(mnemonic: string) {
-    this.master = HD.fromMnemonic(mnemonic)
+    this.master = HD.fromSeed(Mnemonic.fromString(mnemonic).toSeed())
   }
 
   // TODO: Implement these methods
@@ -462,11 +458,11 @@ class MultiPurposeWallet {
   getPaymentAddress(index: number) {
     // Derive m/44'/0'/0'/0/{index}
     const path = `m/44'/0'/0'/0/${index}`
-    const key = this.master.derivePath(path)
+    const key = this.master.derive(path)
     return {
       path,
       privateKey: key.privKey?.toWif(),
-      publicKey: key.pubKey?.toHex()
+      publicKey: key.pubKey?.toDER('hex')
     }
   }
 
@@ -476,11 +472,11 @@ class MultiPurposeWallet {
   getIdentityKey() {
     // Derive m/0'/236'/0'/0/0
     const path = "m/0'/236'/0'/0/0"
-    const key = this.master.derivePath(path)
+    const key = this.master.derive(path)
     return {
       path,
       privateKey: key.privKey?.toWif(),
-      publicKey: key.pubKey?.toHex()
+      publicKey: key.pubKey?.toDER('hex')
     }
   }
 
@@ -490,11 +486,11 @@ class MultiPurposeWallet {
   getOrdinalsAddress(index: number) {
     // Derive m/44'/0'/0'/1/{index}
     const path = `m/44'/0'/0'/1/${index}`
-    const key = this.master.derivePath(path)
+    const key = this.master.derive(path)
     return {
       path,
       privateKey: key.privKey?.toWif(),
-      publicKey: key.pubKey?.toHex()
+      publicKey: key.pubKey?.toDER('hex')
     }
   }
 

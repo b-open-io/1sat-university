@@ -1,8 +1,8 @@
-# Workshop 7A: Simple Ordinal Creator
+# Workshop 3A: Simple Ordinal Creator
 
 ## Workshop Objectives
 
-Build a command-line tool that can create 1Sat Ordinals with different inscription types. The final tool will:
+Use the current `1sat` CLI to create and inspect different inscription types, then call the same wallet-native flow from TypeScript. The workshop will:
 
 - Create text inscriptions
 - Create image inscriptions
@@ -15,18 +15,67 @@ Build a command-line tool that can create 1Sat Ordinals with different inscripti
 
 ## Prerequisites
 
-- Completed Lessons 7.1-7.3
+- Completed Lessons 3.1-3.3
 - Basic Node.js/TypeScript knowledge
 - BSV wallet with some funds (testnet recommended)
 - Understanding of transaction structure
 
 ## Tools Required
 
-- **Node.js 18+** or **Bun**
-- **js-1sat-ord** library
-- **@bsv/sdk** for transaction handling
+- **Bun**
+- **`@1sat/cli`** for wallet and ordinal commands
+- **`@1sat/actions`** for the application extension
 - **Command line interface**
 - **Text editor**
+
+## Current Workshop Path
+
+Install and initialize the wallet-backed CLI:
+
+```bash
+bun add -g @1sat/cli
+1sat init
+1sat wallet address
+1sat wallet balance
+```
+
+After funding the displayed address, mint two small files and inspect the wallet outputs:
+
+```bash
+1sat ordinals mint --file ./samples/hello.txt
+1sat ordinals mint --file ./samples/card.html --type text/html
+1sat ordinals list --json
+```
+
+Save an outpoint from `ordinals list`, then exercise the ownership flows appropriate for your wallet:
+
+```bash
+1sat ordinals transfer --outpoint <txid.vout> --to <address>
+1sat ordinals sell --outpoint <txid.vout> --price 1000
+1sat ordinals cancel --outpoint <listing-txid.vout>
+```
+
+For an application integration, use a BRC-100 wallet with the action API:
+
+```typescript
+import { createContext, inscribe } from '@1sat/actions'
+
+const ctx = createContext(wallet, { chain: 'main' })
+const result = await inscribe.execute(ctx, {
+  base64Content: Buffer.from('Workshop inscription').toString('base64'),
+  contentType: 'text/plain',
+  map: { app: 'ordinal-workshop', type: 'demo', name: 'Workshop item' }
+})
+
+if (result.error) throw new Error(result.error)
+console.log(`${result.txid}_0`)
+```
+
+Completion evidence is the CLI JSON output, the origin outpoint, and successful retrieval from `https://ordfs.network/<txid>_0`.
+
+## Legacy Low-Level Appendix (Non-Runnable)
+
+The material below is retained only to explain the older standalone-key architecture. It is not the workshop implementation path and is intentionally non-runnable. Migrated applications should replace it with the CLI or action flow above.
 
 ## Part 1: Project Setup (15 minutes)
 
@@ -204,7 +253,7 @@ export function calculateInscriptionCost(dataSize: number, feeRate: number = 0.5
 Create `src/ordinal.ts`:
 
 ```typescript
-import { Transaction, P2PKH, Script, OpCode } from '@bsv/sdk';
+import { Transaction, P2PKH, Script, OP } from '@bsv/sdk';
 import { Wallet } from './wallet.js';
 import { log, formatSatoshis, calculateInscriptionCost } from './utils.js';
 
@@ -284,8 +333,8 @@ export class OrdinalCreator {
     const script = new Script();
     
     // Start inscription
-    script.writeOpCode(OpCode.OP_FALSE);
-    script.writeOpCode(OpCode.OP_IF);
+    script.writeOpCode(OP.OP_FALSE);
+    script.writeOpCode(OP.OP_IF);
     
     // Protocol identifier
     script.writeBin(Buffer.from('ord'));
@@ -305,7 +354,7 @@ export class OrdinalCreator {
     }
     
     // End inscription
-    script.writeOpCode(OpCode.OP_ENDIF);
+    script.writeOpCode(OP.OP_ENDIF);
     
     return script;
   }
@@ -652,19 +701,19 @@ export function progressComplete() {
 
 ```typescript
 // Add to CLI before creating inscriptions
-const estimatedCost = calculateInscriptionCost(content.length);
-log(`Estimated cost: ${formatSatoshis(estimatedCost)}`, 'warning');
+async function confirmEstimatedCost(content: Uint8Array): Promise<boolean> {
+  const estimatedCost = calculateInscriptionCost(content.length);
+  log(`Estimated cost: ${formatSatoshis(estimatedCost)}`, 'warning');
 
-const { proceed } = await inquirer.prompt([
-  {
-    type: 'confirm',
-    name: 'proceed',
-    message: 'Proceed with this cost?'
-  }
-]);
+  const { proceed } = await inquirer.prompt([
+    {
+      type: 'confirm',
+      name: 'proceed',
+      message: 'Proceed with this cost?'
+    }
+  ]);
 
-if (!proceed) {
-  return;
+  return proceed;
 }
 ```
 
@@ -672,14 +721,15 @@ if (!proceed) {
 
 ```typescript
 // Add batch creation for collections
-async createBatchInscriptions(files: string[], collectionId: string) {
+async function createBatchInscriptions(files: string[], collectionId: string) {
   for (const file of files) {
     try {
       log(`Processing ${file}...`, 'info');
       // Create inscription logic
       await new Promise(resolve => setTimeout(resolve, 1000)); // Rate limiting
     } catch (error) {
-      log(`Failed to process ${file}: ${error.message}`, 'error');
+      const message = error instanceof Error ? error.message : 'Unknown error';
+      log(`Failed to process ${file}: ${message}`, 'error');
     }
   }
 }

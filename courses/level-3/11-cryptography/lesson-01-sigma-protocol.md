@@ -5,7 +5,7 @@
 After this lesson, you will:
 
 - Understand what Sigma Protocol is and why it's important
-- Differentiate between BSM and BRC-77 signing algorithms
+- Distinguish BSM, BRC-77, AIP, and SIGMA by what each one signs
 - Create transaction-bound signatures using `sigma-protocol`
 - Verify Sigma signatures on BSV transactions
 - Implement multi-signature outputs for dual authentication
@@ -27,21 +27,17 @@ This creates **replay protection** - the signature can't be copied to another tr
 - **Identity Systems** - Link actions to specific UTXOs
 - **Marketplace Listings** - Prove you own the NFT you're listing
 
-## BSM vs BRC-77: Two Algorithms
+## Four Different Signing Tools
 
-Sigma Protocol supports two signing algorithms:
+| Tool | What it signs | Typical use |
+|------|---------------|-------------|
+| **BSM** | An arbitrary message using Bitcoin Signed Message framing | Public message proof |
+| **BRC-77** | A derived-key message envelope; in this course, an HTTP auth-token payload | Request authentication |
+| **AIP** | OP_RETURN protocol bytes with the `15Pci...` identity suffix | Author identity for published data |
+| **SIGMA** | Output data plus a referenced transaction input | Transaction-bound script authorship |
 
-| Feature | BSM (Bitcoin Signed Message) | BRC-77 (SignedMessage) |
-|---------|------------------------------|------------------------|
-| Key Derivation | None (direct signing) | Child key per message |
-| Signature Recovery | Requires recovery factor | Embedded in signature |
-| Private Signatures | No | Yes (encrypt to recipient) |
-| Use Case | Simple, compatible | Advanced, privacy-aware |
-
-### When to Use Each
-
-- **BSM**: Legacy compatibility, simple signatures, public verification
-- **BRC-77**: Modern applications, private signatures, key derivation benefits
+The installed `sigma-protocol` package exposes only `Algorithm.BSM`. BRC-77 is
+not an alternative enum value accepted by `Sigma.sign()`.
 
 ## Installation
 
@@ -55,7 +51,7 @@ Let's sign OP_RETURN data in a transaction:
 
 ```typescript
 import { Sigma, Algorithm } from 'sigma-protocol';
-import { Transaction, PrivateKey, P2PKH, Script } from '@bsv/sdk';
+import { Transaction, PrivateKey, P2PKH, Script, Utils } from '@bsv/sdk';
 
 // Create a transaction with OP_RETURN data
 const privateKey = PrivateKey.fromWif('L1...');
@@ -72,7 +68,7 @@ tx.addInput({
 // Add OP_RETURN with data
 const dataScript = new Script();
 dataScript.writeOpCode(106); // OP_RETURN
-dataScript.writeBuffer(Buffer.from('Hello from Sigma!'));
+dataScript.writeBin(Utils.toArray('Hello from Sigma!', 'utf8'));
 
 tx.addOutput({
   satoshis: 0,
@@ -123,51 +119,32 @@ const isValid = sigma.verify();
 
 if (isValid) {
   console.log('Signature valid!');
-  console.log('Signer address:', sigma.getAddress());
-  console.log('Signed input:', sigma.refVin);
+  console.log('Signer address:', sigma.sig?.address);
+  console.log('Signed input:', sigma.sig?.vin);
 } else {
   console.log('Invalid signature');
 }
 ```
 
-## BRC-77 Signing
+## BRC-77 HTTP Authentication
 
-BRC-77 derives a child key for each message, providing better privacy:
-
-```typescript
-import { Sigma, Algorithm } from 'sigma-protocol';
-import { PrivateKey } from '@bsv/sdk';
-
-const privateKey = PrivateKey.fromWif('L1...');
-
-// Sign with BRC-77
-const sigma = new Sigma(tx, targetVout, sigmaInstance, refVin);
-const { signedTx } = sigma.sign(privateKey, Algorithm.BRC77);
-
-// Verify (same as BSM)
-const isValid = sigma.verify();
-```
-
-### Private BRC-77 Signatures
-
-Encrypt signatures so only the recipient can verify:
+BRC-77 belongs outside the `Sigma` class. The current actions package builds an
+HTTP auth token from the request path, timestamp, and optional body hash:
 
 ```typescript
-import { PublicKey } from '@bsv/sdk';
+import { getAuthToken } from '@1sat/actions'
 
-const recipientPubKey = PublicKey.fromString('02abc...');
+const result = await getAuthToken.execute(ctx, {
+  requestPath: '/v1/orders?status=open',
+  body: JSON.stringify({ side: 'buy' })
+})
 
-// Sign privately for recipient
-const { signedTx } = sigma.sign(
-  privateKey,
-  Algorithm.BRC77,
-  recipientPubKey
-);
-
-// Only recipient can verify with their private key
-const recipientKey = PrivateKey.fromWif('K1...');
-const isValid = sigma.verify(recipientKey);
+if (result.error) throw new Error(result.error)
+console.log(result.authToken)
 ```
+
+Use counterparty encryption separately when a recipient-only payload is
+required; that is not a private SIGMA verification mode.
 
 ## Multi-Signature Outputs
 
@@ -179,10 +156,10 @@ const platformKey = PrivateKey.fromWif('L1...');
 const sigma1 = new Sigma(tx, 0, 0); // Instance 0
 const { signedTx: tx1 } = sigma1.sign(platformKey, Algorithm.BSM);
 
-// User signs with BRC-77 (same output, different instance)
+// User adds another SIGMA/BSM signature (same output, different instance)
 const userKey = PrivateKey.fromWif('K1...');
 const sigma2 = new Sigma(tx1, 0, 1); // Instance 1
-const { signedTx: finalTx } = sigma2.sign(userKey, Algorithm.BRC77);
+const { signedTx: finalTx } = sigma2.sign(userKey);
 
 // Verify both signatures
 const verifySigma = new Sigma(finalTx, 0);
@@ -226,26 +203,27 @@ const dataHash = Hash.sha256(scriptData);
 // ... send hashes to signing device
 // ... receive signature back
 
-// Build Sigma script manually
-import { Sigma } from '@bopen-io/templates';
+// Wallet-backed applications should reuse the current action helper.
+import { applySigma } from '@1sat/actions'
 
-const sigmaData = Sigma.sign(
-  Array.from(inputHash),
-  Array.from(dataHash),
-  privateKey,
-  { algorithm: SigmaAlgorithm.BRC77, vin: 0 }
-);
-
-const lockingScript = sigmaData.lock();
+const signedLockingScript = await applySigma(
+  ctx,
+  lockingScript,
+  { txid: prevTxid, vout: prevVout },
+  0,
+  0
+)
 ```
 
 ## Practical Example: BSocial Post
 
-Create an authenticated social media post:
+The following non-runnable construction sketch shows where SIGMA is applied;
+production code must also provide the source transaction and an input unlocking
+template before fee calculation, signing, and broadcast:
 
 ```typescript
-import { Sigma, Algorithm } from 'sigma-protocol';
-import { Transaction, PrivateKey, Script } from '@bsv/sdk';
+import { Sigma } from 'sigma-protocol';
+import { Transaction, PrivateKey, Script, Utils } from '@bsv/sdk';
 
 async function createBSocialPost(
   postContent: string,
@@ -264,14 +242,14 @@ async function createBSocialPost(
   // Build MAP protocol output
   const mapScript = new Script();
   mapScript.writeOpCode(106); // OP_RETURN
-  mapScript.writeBuffer(Buffer.from('1PuQa7K62MiKCtssSLKy1kh56WWU7MtUR5')); // MAP protocol
-  mapScript.writeBuffer(Buffer.from('SET'));
-  mapScript.writeBuffer(Buffer.from('app'));
-  mapScript.writeBuffer(Buffer.from('1sat-university'));
-  mapScript.writeBuffer(Buffer.from('type'));
-  mapScript.writeBuffer(Buffer.from('post'));
-  mapScript.writeBuffer(Buffer.from('content'));
-  mapScript.writeBuffer(Buffer.from(postContent));
+  mapScript.writeBin(Utils.toArray('1PuQa7K62MiKCtssSLKy1kh56WWU7MtUR5'));
+  mapScript.writeBin(Utils.toArray('SET'));
+  mapScript.writeBin(Utils.toArray('app'));
+  mapScript.writeBin(Utils.toArray('1sat-university'));
+  mapScript.writeBin(Utils.toArray('type'));
+  mapScript.writeBin(Utils.toArray('post'));
+  mapScript.writeBin(Utils.toArray('content'));
+  mapScript.writeBin(Utils.toArray(postContent));
 
   tx.addOutput({
     satoshis: 0,
@@ -287,7 +265,7 @@ async function createBSocialPost(
 
   // Sign with Sigma
   const sigma = new Sigma(tx, 0, 0, 0);
-  const { signedTx } = sigma.sign(userPrivateKey, Algorithm.BRC77);
+  const { signedTx } = sigma.sign(userPrivateKey);
 
   // Sign inputs
   signedTx.sign(userPrivateKey);
@@ -338,12 +316,11 @@ Build a marketplace listing that requires:
 
 Both signatures must be on the same OP_RETURN output.
 
-## Hands-On Exercise 3: Private Verification
+## Hands-On Exercise 3: Compare the Four Layers
 
-Create two parties:
-- Alice creates a private message signed with BRC-77
-- Bob verifies the signature with his private key
-- Charlie (with different key) fails to verify
+For one application, identify which payload would use BSM, BRC-77, AIP, or
+SIGMA. Implement a BRC-77 HTTP auth token separately from the SIGMA-signed
+transaction output and explain why the two signatures are not interchangeable.
 
 ## Common Pitfalls
 
@@ -388,11 +365,11 @@ await signedTx.broadcast(); // Success!
    - c) They use special algorithms
    - d) They require multiple signers
 
-2. **Which algorithm supports private signatures?**
-   - a) BSM only
-   - b) BRC-77 only
-   - c) Both BSM and BRC-77
-   - d) Neither
+2. **Which algorithm value does the installed `sigma-protocol` package expose?**
+   - a) `Algorithm.BSM`
+   - b) A BRC-77 algorithm enum
+   - c) `Algorithm.AIP`
+   - d) All three
 
 3. **What is the `refVin` parameter?**
    - a) The output being signed
@@ -406,20 +383,21 @@ await signedTx.broadcast(); // Success!
    - c) Only with BSM algorithm
    - d) Only with special transaction types
 
-5. **When should you use BRC-77 over BSM?**
-   - a) When you need legacy compatibility
-   - b) When you want simpler code
-   - c) When you need privacy or key derivation
-   - d) BSM is always better
+5. **Which mechanism appends author identity to OP_RETURN protocol data?**
+   - a) BSM
+   - b) BRC-77
+   - c) AIP
+   - d) SIGMA
 
-**Answers:** 1-b, 2-b, 3-b, 4-b, 5-c
+**Answers:** 1-b, 2-a, 3-b, 4-b, 5-c
 
 ## Summary
 
 This lesson covered:
 
 - Sigma Protocol creates transaction-bound signatures with replay protection
-- BSM is simple and compatible, BRC-77 offers privacy and key derivation
+- BSM, BRC-77, AIP, and SIGMA sign different payloads for different purposes
+- `sigma-protocol` uses BSM internally; BRC-77 is not a SIGMA algorithm option
 - Multi-signature outputs enable dual authentication scenarios
 - Verification is straightforward with the `sigma-protocol` library
 - Sigma powers 1Sat Ordinals, BSocial, and many BSV applications

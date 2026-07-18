@@ -1,4 +1,4 @@
-# Module 7: 1Sat Ordinals & NFTs
+# Module 3: 1Sat Ordinals & NFTs
 
 ![Ordinals & NFTs](../../../assets/images/level-2/header-ordinals-nfts.png)
 
@@ -6,20 +6,20 @@
 
 - Understand the 1Sat Ordinals protocol and how it differs from other NFT systems
 - Create various types of inscriptions (text, HTML, images, metadata)
-- Build collections and manage rare satoshis
-- Understand fungible tokens (BSV-20, BSV-21) on the ordinals protocol
-- Build a complete NFT marketplace with minting, trading, and collection features
+- Create inscriptions with wallet-native `@1sat/actions` and the `1sat` CLI
+- Build collections using the implemented MAP collection metadata
+- Transfer, list, buy, and cancel ordinal listings without confusing NFTs with BSV-21 fungible tokens
 
 **Estimated Time:** 10-12 hours
 
 ## Prerequisites
-- Completed Module 1-6 (Bitcoin fundamentals through BAP)
+- Completed Level 2 Modules 1-2
 - Understanding of transactions and UTXOs
 - Basic knowledge of JSON and metadata structures
 
 ## Lessons
 
-### Lesson 7.1: Introduction to 1Sat Ordinals
+### Lesson 3.1: Introduction to 1Sat Ordinals
 [→ Start Lesson](./lesson-01-intro-ordinals.md)
 
 **Topics Covered:**
@@ -28,18 +28,18 @@
 - Why ordinals matter for BSV
 - Comparison with other blockchain NFT systems
 
-### Lesson 7.2: The Inscription Process
+### Lesson 3.2: The Inscription Process
 [→ Start Lesson](./lesson-02-inscription-process.md)
 
 **Topics Covered:**
 - Understanding inscription mechanics and structure
-- Using js-1sat-ord library for ordinal creation
+- Using the `inscribe` action and `1sat ordinals mint`
 - Creating text, image, HTML, and JSON inscriptions
 - UTXO management for ordinals
 - Cost calculation and optimization
 - Error handling and verification
 
-### Lesson 7.3: Collections and Metadata
+### Lesson 3.3: Collections and Metadata
 [→ Start Lesson](./lesson-03-collections-metadata.md)
 
 **Topics Covered:**
@@ -50,7 +50,7 @@
 - Provenance and authenticity verification
 - Metadata best practices
 
-### Lesson 7.4: Trading and Transfers
+### Lesson 3.4: Trading and Transfers
 [→ Start Lesson](./lesson-04-trading-transfers.md)
 
 **Topics Covered:**
@@ -61,7 +61,7 @@
 - Offer and auction systems
 - Marketplace API integration
 
-### Lesson 7.5: Advanced Ordinals
+### Lesson 3.5: Advanced Ordinals
 [→ Start Lesson](./lesson-05-advanced-ordinals.md)
 
 **Topics Covered:**
@@ -72,7 +72,7 @@
 - Generative art ordinals
 - Best practices for advanced techniques
 
-### Lesson 7.6: ORDFS Gateway
+### Lesson 3.6: ORDFS Gateway
 [→ Start Lesson](./lesson-06-ordfs-gateway.md)
 
 **Topics Covered:**
@@ -87,7 +87,7 @@
 
 ## Hands-On Workshops
 
-### Workshop 7A: Simple Ordinal Creator
+### Workshop 3A: Simple Ordinal Creator
 [→ Start Workshop](./workshop-ordinal-creator.md)
 
 Build a command-line tool that:
@@ -98,8 +98,9 @@ Build a command-line tool that:
 
 **Duration:** 2 hours
 
-### Workshop 7B: NFT Collection Generator
-[→ Start Workshop](./workshop-collection-generator.md)
+### Workshop 3B: NFT Collection Generator
+
+**Extension brief:** Apply Lesson 3.3 to generate a small collection with `mintCollection` and `mintCollectionItem`. This repository does not currently include a separate workshop file.
 
 Build a tool to:
 - Generate art collections with traits
@@ -109,8 +110,9 @@ Build a tool to:
 
 **Duration:** 3 hours
 
-### Workshop 7C: Token System Implementation
-[→ Start Workshop](./workshop-token-system.md)
+### Workshop 3C: Token System Implementation
+
+**Extension brief:** Explore BSV-21 separately as a fungible-token exercise. This repository does not currently include a separate workshop file.
 
 Implement:
 - BSV-20 token deployment
@@ -122,8 +124,9 @@ Implement:
 
 ## Module Assessment
 
-### Quiz: Ordinals and Tokens
-[→ Take Quiz](./quiz-ordinals.md)
+### Self-Check: Ordinals and Tokens
+
+Use the lesson questions as the module self-check; there is no separate quiz file in this repository.
 
 - 25 multiple choice questions
 - Protocol specifications
@@ -132,7 +135,8 @@ Implement:
 - 80% passing score
 
 ### Project: NFT Marketplace
-[→ View Project](./project-nft-marketplace.md)
+
+**Suggested capstone:** Build the marketplace described below. There is no separate project brief file in this repository.
 
 Build a complete NFT marketplace featuring:
 - Ordinal minting interface
@@ -142,7 +146,7 @@ Build a complete NFT marketplace featuring:
 - BSV-20 token integration
 
 **Estimated Time:** 8-10 hours
-**Technologies:** Next.js, js-1sat-ord, 1Sat Ordinals APIs
+**Technologies:** Next.js, `@1sat/actions`, a BRC-100 wallet, and 1Sat services
 
 ## Additional Resources
 
@@ -150,10 +154,12 @@ Build a complete NFT marketplace featuring:
 - [1Sat Ordinals Documentation](https://docs.1satordinals.com/) - Complete protocol specs
 - [1Sat Ordinals Protocol Specification](https://docs.1satordinals.com/protocol-specification) - Technical details
 - [BSV-20 Token Standard](https://docs.1satordinals.com/fungible-tokens/bsv-20) - Fungible tokens
-- [BSV-21 Standard](https://docs.1satordinals.com/fungible-tokens/bsv-21) - Advanced tokens
+- [BSV-21 Standard](https://docs.1satordinals.com/fungible-tokens/bsv-21) - Fungible tokens, not NFTs
 
 ### Development Libraries
-- [js-1sat-ord](https://www.npmjs.com/package/js-1sat-ord) - JavaScript library
+- [`@1sat/actions`](https://www.npmjs.com/package/@1sat/actions) - Current wallet-native actions
+- [`@1sat/cli`](https://www.npmjs.com/package/@1sat/cli) - Current `1sat` command-line client
+- [`js-1sat-ord`](https://www.npmjs.com/package/js-1sat-ord) - Legacy library for maintaining migrated applications
 - [1Sat Ordinals APIs](https://docs.1satordinals.com/public-apis) - REST endpoints
 - [Test Vectors](https://docs.1satordinals.com/test-vectors) - Protocol validation
 
@@ -194,10 +200,10 @@ Build a complete NFT marketplace featuring:
 
 ## Module Completion Checklist
 
-- [ ] Complete all 7 lessons
-- [ ] Finish 3 hands-on workshops
-- [ ] Pass the ordinals quiz (80%+)
-- [ ] Submit NFT marketplace project
+- [ ] Complete all 6 lessons
+- [ ] Finish the hands-on workshop
+- [ ] Complete the lesson self-check questions
+- [ ] Draft or implement the suggested marketplace capstone
 - [ ] Create at least 3 test ordinals
 - [ ] Deploy a BSV-20 token
 - [ ] Join ordinals community discussions
@@ -208,7 +214,7 @@ Build a complete NFT marketplace featuring:
 - **Ordinal Theory**: How satoshis are tracked and numbered
 - **Inscription Process**: How data gets embedded in transactions
 - **Metadata Schemas**: Structured data for collections
-- **Token Standards**: BSV-20 and BSV-21 implementations
+- **Asset Boundaries**: 1Sat Ordinals are NFTs; BSV-21 is a separate fungible-token protocol
 - **UTXO Management**: Handling ordinal transfers
 
 ### Practical Skills

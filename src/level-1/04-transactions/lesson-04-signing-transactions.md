@@ -2,636 +2,302 @@
 
 ## Overview
 
-Transaction signing is the cryptographic process that proves ownership of Bitcoin and authorizes spending. Understanding how signatures work, the different SIGHASH types, and proper signing procedures is required for secure Bitcoin development.
+Transaction signatures prove that a spender can satisfy an input's locking
+script. In `@bsv/sdk`, the private key is attached to an input through an
+unlocking-script template. Calling `Transaction.sign()` then asks every input
+template to produce its unlocking script.
 
-This lesson covers how to sign transactions correctly, work with SIGHASH flags, implement multi-signature transactions, and handle signature validation using @bsv/sdk.
+This division is important: one transaction can spend outputs controlled by
+different keys or even by different script templates.
 
 ## Learning Objectives
 
 This lesson covers:
-- The transaction signing process
-- SIGHASH types and their use cases
-- Signing transactions with @bsv/sdk
-- Multi-signature workflows
-- Validating signatures correctly
-- Signature malleability
-- Signature grinding for vanity addresses
 
-## Estimated Time: 2-2.5 hours
+- Attaching a `P2PKH` unlocking template to an input
+- Computing fees before signing
+- Selecting output and input signature scope
+- Signing inputs controlled by different keys
+- Verifying scripts with the SDK
+- Constructing multisignature locking scripts
 
-## Transaction Signing Process
+## Estimated Time: 2 hours
 
-Signing a Bitcoin transaction involves:
+## The Signing Flow
 
-1. **Select SIGHASH type** - Determines what gets signed
-2. **Serialize transaction data** - Create preimage for signing
-3. **Hash the preimage** - Double SHA256
-4. **Sign with private key** - ECDSA signature
-5. **Append SIGHASH byte** - Add flag to signature
-6. **Insert into unlocking script** - Complete the scriptSig
+For a normal P2PKH payment, use this order:
 
-### Basic Signing with @bsv/sdk
+1. Load the complete source transaction.
+2. Add the input with its source output index and unlocking template.
+3. Add payment and change outputs.
+4. Run `await tx.fee()` to calculate fees and populate change.
+5. Run `await tx.sign()` with no arguments.
 
 ```typescript
-import { Transaction, PrivateKey } from '@bsv/sdk'
+import { P2PKH, PrivateKey, Transaction } from '@bsv/sdk'
 
 const privateKey = PrivateKey.fromWif('L5EYT...')
+const sourceTransaction = Transaction.fromHex('01000000...')
+const recipientAddress = '1RecipientAddress...'
+const changeAddress = privateKey.toAddress()
 
 const tx = new Transaction()
-  .from(utxos)
-  .to(recipientAddress, 50000)
-  .change(changeAddress)
-  .sign(privateKey) // Signs all inputs
+tx.addInput({
+  sourceTransaction,
+  sourceOutputIndex: 0,
+  unlockingScriptTemplate: new P2PKH().unlock(privateKey)
+})
+tx.addP2PKHOutput(recipientAddress, 50000)
+tx.addOutput({
+  lockingScript: new P2PKH().lock(changeAddress),
+  change: true
+})
 
-console.log('Transaction signed:', tx.id('hex'))
-console.log('Input 0 has signature:', tx.inputs[0].unlockingScript.chunks.length > 0)
+await tx.fee()
+await tx.sign()
+
+console.log('TXID:', tx.id('hex'))
+console.log('Unlocking script:', tx.inputs[0].unlockingScript?.toHex())
 ```
 
-## SIGHASH Types
+`fee()` needs each source output's satoshi value. `P2PKH.unlock()` also needs
+the source locking script and value when it creates the signature preimage.
+Providing `sourceTransaction` supplies both and preserves the data needed for
+SPV validation.
 
-SIGHASH flags determine which parts of the transaction are signed. This enables advanced transaction patterns and partial signing.
+## Signature Scope
 
-### SIGHASH_ALL (0x01)
-
-**Default and most common.** Signs all inputs and outputs.
+Bitcoin signature flags decide which outputs and inputs a signature commits
+to. The SDK exposes the raw constants on `TransactionSignature`, but P2PKH
+applications normally select the scope through `P2PKH.unlock()`:
 
 ```typescript
-import { Transaction, PrivateKey } from '@bsv/sdk'
-
-const privateKey = PrivateKey.fromWif('L5EYT...')
-
-// SIGHASH_ALL is the default
-const tx = new Transaction()
-  .from(utxos)
-  .to(recipientAddress, 50000)
-  .change(changeAddress)
-  .sign(privateKey)
-
-// Signature covers:
-// - All inputs
-// - All outputs
-// - Transaction version and locktime
+new P2PKH().unlock(
+  privateKey,
+  'all', // 'all', 'none', or 'single'
+  false  // anyoneCanPay
+)
 ```
 
-**Use Case:** Standard payments where the entire transaction is finalized.
+The template always adds `SIGHASH_FORKID` for BSV. There is no top-level
+`SigHash` export in `@bsv/sdk`.
 
-### SIGHASH_ALL | SIGHASH_FORKID (0x41)
+### ALL
 
-**BSV default.** SIGHASH_ALL with replay protection.
+`'all'` is the default. It commits to all outputs. With
+`anyoneCanPay: false`, it also commits to all inputs.
 
 ```typescript
-import { Transaction, PrivateKey, SigHash } from '@bsv/sdk'
-
-const privateKey = PrivateKey.fromWif('L5EYT...')
-
-const tx = new Transaction()
-  .from(utxos)
-  .to(recipientAddress, 50000)
-  .change(changeAddress)
-
-// Explicitly set SIGHASH_ALL | SIGHASH_FORKID
-// (This is the default in @bsv/sdk)
-const sigHashType = SigHash.ALL | SigHash.FORKID
-
-tx.sign(privateKey)
-
-// All BSV transactions should use FORKID flag
+unlockingScriptTemplate: new P2PKH().unlock(privateKey)
 ```
 
-**Use Case:** All standard BSV transactions (provides replay protection).
+Use this for ordinary payments whose inputs and outputs are final.
 
-### SIGHASH_NONE (0x02)
+### NONE
 
-Signs all inputs but **no outputs**. Anyone can change where the funds go.
+`'none'` commits to no outputs. Other participants can replace or add outputs
+after the signature is created.
 
 ```typescript
-import { Transaction, PrivateKey, SigHash } from '@bsv/sdk'
-
-const privateKey = PrivateKey.fromWif('L5EYT...')
-
-const tx = new Transaction()
-  .from(utxos)
-  // No outputs yet - will be added later
-
-// Sign with SIGHASH_NONE
-// Note: @bsv/sdk may require custom implementation for non-standard SIGHASH
+unlockingScriptTemplate: new P2PKH().unlock(privateKey, 'none')
 ```
 
-**Use Case:** Blank check - signer authorizes spending inputs but doesn't specify outputs. Others can add outputs later.
+This is intentionally permissive and is unsuitable for a normal payment.
 
-**Warning:** Dangerous - anyone can redirect funds. Use with extreme caution.
+### SINGLE
 
-### SIGHASH_SINGLE (0x03)
-
-Signs all inputs and **only the output at the same index**.
+`'single'` commits an input to the output at the same index.
 
 ```typescript
-import { Transaction, PrivateKey, SigHash } from '@bsv/sdk'
-
-const privateKey = PrivateKey.fromWif('L5EYT...')
-
-const tx = new Transaction()
-  .from(utxos) // Input 0
-  .to(recipientAddress, 50000) // Output 0 (will be signed)
-  .to(otherAddress, 30000) // Output 1 (not signed)
-
-// Signature for input 0 covers only output 0
-// Output 1 can be modified by others
+unlockingScriptTemplate: new P2PKH().unlock(privateKey, 'single')
 ```
 
-**Use Case:** Crowdfunding - multiple parties contribute inputs, each committed to their own output. Additional outputs can be added.
+Make sure the corresponding output exists before signing.
 
-### SIGHASH_ANYONECANPAY (0x80)
+### ANYONECANPAY
 
-Modifier flag that signs **only the current input** (not all inputs).
-
-**SIGHASH_ALL | ANYONECANPAY:**
+Passing `true` as the third argument commits only the current input instead of
+all inputs. It combines with any output scope:
 
 ```typescript
-import { Transaction, PrivateKey, SigHash } from '@bsv/sdk'
+// Current input plus every output
+new P2PKH().unlock(privateKey, 'all', true)
 
-// Signs only one input but all outputs
-const sigHashType = SigHash.ALL | SigHash.ANYONECANPAY | SigHash.FORKID
-
-// Use case: Crowdfunding
-// Each contributor signs their input + the beneficiary output
-// More inputs can be added by others
+// Current input plus the output at the same index
+new P2PKH().unlock(privateKey, 'single', true)
 ```
 
-**SIGHASH_NONE | ANYONECANPAY:**
+These scopes support collaborative transactions, but they change what another
+participant may modify. Treat scope selection as part of the application's
+security model.
+
+| P2PKH arguments | Inputs committed | Outputs committed |
+|---|---:|---:|
+| `'all', false` | All | All |
+| `'none', false` | All | None |
+| `'single', false` | All | Same index |
+| `'all', true` | Current input | All |
+| `'none', true` | Current input | None |
+| `'single', true` | Current input | Same index |
+
+## Multiple Inputs
+
+Attach a template to every input. A single call to `sign()` signs all inputs
+that have templates.
 
 ```typescript
-// Signs only one input, no outputs
-const sigHashType = SigHash.NONE | SigHash.ANYONECANPAY | SigHash.FORKID
+import { P2PKH, PrivateKey, Transaction } from '@bsv/sdk'
 
-// Use case: Donation
-// Signer commits their input, others decide outputs
-```
-
-**SIGHASH_SINGLE | ANYONECANPAY:**
-
-```typescript
-// Signs only one input and corresponding output
-const sigHashType = SigHash.SINGLE | SigHash.ANYONECANPAY | SigHash.FORKID
-
-// Use case: Atomic swaps
-// Each party signs their input and their output
-```
-
-### SIGHASH Summary Table
-
-| Type | Signs Inputs | Signs Outputs | Use Case |
-|------|-------------|---------------|----------|
-| ALL | All | All | Standard payments |
-| NONE | All | None | Blank check |
-| SINGLE | All | Corresponding | Crowdfunding |
-| ALL + ANYONECANPAY | One | All | Crowdfunding (beneficiary) |
-| NONE + ANYONECANPAY | One | None | Donation (complete freedom) |
-| SINGLE + ANYONECANPAY | One | Corresponding | Atomic swaps |
-
-## Signing Transactions
-
-### Single Input Signing
-
-```typescript
-import { Transaction, PrivateKey } from '@bsv/sdk'
-
-async function signSingleInput() {
-  const privateKey = PrivateKey.fromWif('L5EYT...')
-  const address = privateKey.toAddress()
-
-  // Fetch UTXOs
-  const utxos = await fetchUtxos(address)
-
-  // Create transaction
-  const tx = new Transaction()
-    .from([utxos[0]]) // Single UTXO
-    .to('1RecipientAddress...', 50000)
-    .change(address)
-    .sign(privateKey)
-
-  console.log('Transaction signed')
-  console.log('TXID:', tx.id('hex'))
-  console.log('Signature in input 0:', tx.inputs[0].unlockingScript.toHex())
-
-  return tx
+interface SpendableOutput {
+  sourceTransaction: Transaction
+  sourceOutputIndex: number
 }
 
-signSingleInput()
-```
-
-### Multiple Input Signing
-
-```typescript
-import { Transaction, PrivateKey } from '@bsv/sdk'
-
-async function signMultipleInputs() {
-  const privateKey = PrivateKey.fromWif('L5EYT...')
-  const address = privateKey.toAddress()
-
-  const utxos = await fetchUtxos(address)
-
+async function createPayment(
+  spendableOutputs: SpendableOutput[],
+  privateKey: PrivateKey,
+  recipientAddress: string
+): Promise<Transaction> {
   const tx = new Transaction()
-    .from(utxos) // Multiple UTXOs
-    .to('1RecipientAddress...', 100000)
-    .change(address)
-    .sign(privateKey) // Signs all inputs with same key
 
-  console.log(`Signed ${tx.inputs.length} inputs`)
+  for (const spendable of spendableOutputs) {
+    tx.addInput({
+      ...spendable,
+      unlockingScriptTemplate: new P2PKH().unlock(privateKey)
+    })
+  }
 
-  // Verify all inputs are signed
-  tx.inputs.forEach((input, i) => {
-    const hasSig = input.unlockingScript.chunks.length > 0
-    console.log(`Input ${i} signed:`, hasSig)
+  tx.addP2PKHOutput(recipientAddress, 50000)
+  tx.addOutput({
+    lockingScript: new P2PKH().lock(privateKey.toAddress()),
+    change: true
   })
 
+  await tx.fee()
+  await tx.sign()
   return tx
 }
-
-signMultipleInputs()
 ```
 
-### Different Keys for Different Inputs
+## Different Keys for Different Inputs
+
+The template belongs to the input, so each input can use its own key:
 
 ```typescript
-import { Transaction, PrivateKey, P2PKH } from '@bsv/sdk'
+import { P2PKH, PrivateKey, Transaction } from '@bsv/sdk'
 
-async function signWithMultipleKeys() {
-  const key1 = PrivateKey.fromWif('L5EYT...')
-  const key2 = PrivateKey.fromWif('K9ABC...')
+const key1 = PrivateKey.fromWif('L5EYT...')
+const key2 = PrivateKey.fromWif('K9ABC...')
+const source1 = Transaction.fromHex('01000000...')
+const source2 = Transaction.fromHex('01000000...')
 
-  const utxo1 = {
-    txid: 'abc123...',
-    vout: 0,
-    satoshis: 50000,
-    script: new P2PKH().lock(key1.toAddress()).toBase64()
-  }
+const tx = new Transaction()
+tx.addInput({
+  sourceTransaction: source1,
+  sourceOutputIndex: 0,
+  unlockingScriptTemplate: new P2PKH().unlock(key1)
+})
+tx.addInput({
+  sourceTransaction: source2,
+  sourceOutputIndex: 1,
+  unlockingScriptTemplate: new P2PKH().unlock(key2)
+})
+tx.addP2PKHOutput('1RecipientAddress...', 90000)
+tx.addOutput({
+  lockingScript: new P2PKH().lock(key1.toAddress()),
+  change: true
+})
 
-  const utxo2 = {
-    txid: 'def456...',
-    vout: 0,
-    satoshis: 50000,
-    script: new P2PKH().lock(key2.toAddress()).toBase64()
-  }
-
-  const tx = new Transaction()
-    .from([utxo1, utxo2])
-    .to('1RecipientAddress...', 90000)
-    .change(key1.toAddress())
-
-  // Sign inputs individually
-  // Input 0 with key1
-  await tx.sign(key1)
-
-  // Input 1 with key2
-  await tx.sign(key2)
-
-  console.log('Transaction signed with multiple keys')
-
-  return tx
-}
-
-signWithMultipleKeys()
+await tx.fee()
+await tx.sign()
 ```
 
-## Multi-Signature Transactions
+Do not call `sign(key1)` and `sign(key2)`. `Transaction.sign()` takes no key;
+it uses the templates already attached to the inputs.
 
-Multi-signature (multisig) requires multiple signatures to spend.
+## Multisignature Locking Scripts
 
-### 2-of-2 Multisig
-
-```typescript
-import { Transaction, PrivateKey, Script, OpCode } from '@bsv/sdk'
-
-// Create 2-of-2 multisig
-const key1 = PrivateKey.fromRandom()
-const key2 = PrivateKey.fromRandom()
-
-const pubKey1 = key1.toPublicKey()
-const pubKey2 = key2.toPublicKey()
-
-// Locking script: 2 <pubKey1> <pubKey2> 2 OP_CHECKMULTISIG
-const lockingScript = new Script()
-  .writeOpCode(OpCode.OP_2)
-  .writeBuffer(pubKey1.toDER())
-  .writeBuffer(pubKey2.toDER())
-  .writeOpCode(OpCode.OP_2)
-  .writeOpCode(OpCode.OP_CHECKMULTISIG)
-
-// To spend, need both signatures
-// Unlocking script: OP_0 <sig1> <sig2>
-// (OP_0 is a workaround for CHECKMULTISIG bug)
-
-console.log('2-of-2 multisig script created')
-console.log('Requires both signatures to spend')
-```
-
-### 2-of-3 Multisig
+`@bsv/sdk` does not export a `P2MS` template. A multisignature application can
+build and test its own script template. This example constructs only the
+locking script; producing the matching unlocking script is a separate custom
+template implementation.
 
 ```typescript
-import { Script, OpCode, PrivateKey } from '@bsv/sdk'
+import { OP, PrivateKey, Script } from '@bsv/sdk'
 
-// Create 2-of-3 multisig
 const keys = [
   PrivateKey.fromRandom(),
   PrivateKey.fromRandom(),
   PrivateKey.fromRandom()
 ]
 
-const pubKeys = keys.map(k => k.toPublicKey())
-
-// Locking script: 2 <pubKey1> <pubKey2> <pubKey3> 3 OP_CHECKMULTISIG
 const lockingScript = new Script()
-  .writeOpCode(OpCode.OP_2) // Require 2 signatures
-  .writeBuffer(pubKeys[0].toDER())
-  .writeBuffer(pubKeys[1].toDER())
-  .writeBuffer(pubKeys[2].toDER())
-  .writeOpCode(OpCode.OP_3) // Out of 3 keys
-  .writeOpCode(OpCode.OP_CHECKMULTISIG)
+  .writeOpCode(OP.OP_2)
+  .writeBin(keys[0].toPublicKey().toDER())
+  .writeBin(keys[1].toPublicKey().toDER())
+  .writeBin(keys[2].toPublicKey().toDER())
+  .writeOpCode(OP.OP_3)
+  .writeOpCode(OP.OP_CHECKMULTISIG)
 
-// To spend, need any 2 signatures
-// Example: sig from key1 and key3
-console.log('2-of-3 multisig script created')
-console.log('Any 2 of 3 signatures can spend')
+console.log('2-of-3 locking script:', lockingScript.toHex())
 ```
 
-## Signature Validation
+The matching unlocking script supplies two valid signatures. Bitcoin's
+historical `OP_CHECKMULTISIG` behavior also consumes an extra stack element,
+so multisig unlocking scripts conventionally begin with `OP_0`.
 
-### Verify Signature Manually
+## Verification
+
+Checking that an unlocking script is non-empty does not prove its signature is
+valid. Use the transaction verifier to execute the scripts:
 
 ```typescript
-import { Transaction, PrivateKey, PublicKey, Signature } from '@bsv/sdk'
-
-function verifySignature(
-  tx: Transaction,
-  inputIndex: number,
-  signature: Signature,
-  publicKey: PublicKey
-): boolean {
-  // Get the preimage for signing
-  const preimage = tx.inputs[inputIndex].getSignaturePreimage()
-
-  // Verify signature
-  const isValid = signature.verify(preimage, publicKey)
-
-  console.log('Signature valid:', isValid)
-  return isValid
-}
+const scriptsAreValid = await tx.verify('scripts only')
+console.log('Scripts valid:', scriptsAreValid)
 ```
 
-### Validate Transaction Signatures
-
-```typescript
-import { Transaction } from '@bsv/sdk'
-
-async function validateTransaction(tx: Transaction): Promise<boolean> {
-  // Check all inputs have signatures
-  for (let i = 0; i < tx.inputs.length; i++) {
-    const input = tx.inputs[i]
-
-    if (!input.unlockingScript || input.unlockingScript.chunks.length === 0) {
-      console.log(`Input ${i} not signed`)
-      return false
-    }
-  }
-
-  // In real implementation, would verify each signature
-  // against the corresponding locking script
-
-  console.log('All inputs signed')
-  return true
-}
-```
+`'scripts only'` verifies the transaction scripts without validating Merkle
+paths and block headers. For full SPV verification, provide anchored source
+transactions and use a chain tracker instead.
 
 ## Hands-On Exercise
 
-### Exercise 1: Sign a Payment Transaction
+Build a transaction that spends two source outputs controlled by two different
+keys:
 
-```typescript
-import { Transaction, PrivateKey } from '@bsv/sdk'
+1. Parse both complete source transactions with `Transaction.fromHex()`.
+2. Add one input for each source output.
+3. Attach the correct `P2PKH().unlock(key)` template to each input.
+4. Add one payment output and one `change: true` output.
+5. Run `fee()`, then `sign()`.
+6. Confirm `await tx.verify('scripts only')` returns `true`.
 
-async function createAndSignPayment() {
-  // Setup
-  const privateKey = PrivateKey.fromWif('your-wif-here')
-  const myAddress = privateKey.toAddress()
-  const recipientAddress = '1RecipientAddress...'
-
-  // Fetch UTXOs
-  const response = await fetch(
-    `https://api.whatsonchain.com/v1/bsv/main/address/${myAddress}/unspent`
-  )
-  const utxos = await response.json()
-
-  // Create transaction
-  const tx = new Transaction()
-    .from(utxos)
-    .to(recipientAddress, 10000) // Send 10,000 satoshis
-    .change(myAddress)
-
-  console.log('Transaction created (unsigned)')
-  console.log('Inputs:', tx.inputs.length)
-  console.log('Outputs:', tx.outputs.length)
-
-  // Sign transaction
-  tx.sign(privateKey)
-
-  console.log('Transaction signed')
-  console.log('TXID:', tx.id('hex'))
-
-  // Verify signatures
-  tx.inputs.forEach((input, i) => {
-    console.log(`Input ${i} signature:`, input.unlockingScript.toHex().substring(0, 20) + '...')
-  })
-
-  return tx
-}
-
-createAndSignPayment()
-```
-
-### Exercise 2: Multi-Input Transaction
-
-```typescript
-import { Transaction, PrivateKey } from '@bsv/sdk'
-
-async function signMultiInputTransaction() {
-  const privateKey = PrivateKey.fromWif('your-wif-here')
-  const myAddress = privateKey.toAddress()
-
-  // Fetch multiple UTXOs
-  const utxos = await fetchUtxos(myAddress)
-
-  console.log(`Found ${utxos.length} UTXOs`)
-
-  // Create transaction using multiple inputs
-  const tx = new Transaction()
-    .from(utxos.slice(0, 3)) // Use first 3 UTXOs
-    .to('1RecipientAddress...', 50000)
-    .change(myAddress)
-    .sign(privateKey)
-
-  console.log('Multi-input transaction signed')
-  console.log('Inputs:', tx.inputs.length)
-
-  // Calculate total input value
-  const totalInput = utxos.slice(0, 3).reduce((sum, u) => sum + u.satoshis, 0)
-  const totalOutput = tx.outputs.reduce((sum, o) => sum + (o.satoshis || 0), 0)
-  const fee = totalInput - totalOutput
-
-  console.log('Total input:', totalInput)
-  console.log('Total output:', totalOutput)
-  console.log('Fee:', fee)
-
-  return tx
-}
-
-signMultiInputTransaction()
-```
-
-### Exercise 3: Signature Verification
-
-```typescript
-import { Transaction, PrivateKey } from '@bsv/sdk'
-
-async function verifyTransactionSignatures() {
-  const privateKey = PrivateKey.fromWif('your-wif-here')
-  const myAddress = privateKey.toAddress()
-
-  const utxos = await fetchUtxos(myAddress)
-
-  const tx = new Transaction()
-    .from(utxos)
-    .to('1RecipientAddress...', 10000)
-    .change(myAddress)
-    .sign(privateKey)
-
-  console.log('=== Signature Verification ===')
-
-  // Check each input
-  for (let i = 0; i < tx.inputs.length; i++) {
-    const input = tx.inputs[i]
-    const hasSig = input.unlockingScript.chunks.length > 0
-
-    console.log(`Input ${i}:`)
-    console.log('  Has signature:', hasSig)
-
-    if (hasSig) {
-      const sigHex = input.unlockingScript.chunks[0].data?.toString('hex') || ''
-      console.log('  Signature:', sigHex.substring(0, 20) + '...')
-
-      // Extract SIGHASH byte (last byte of signature)
-      const sigHashByte = sigHex.substring(sigHex.length - 2)
-      console.log('  SIGHASH type:', '0x' + sigHashByte)
-    }
-  }
-
-  return tx
-}
-
-verifyTransactionSignatures()
-```
-
-### Exercise 4: Create Multisig UTXO
-
-```typescript
-import { Transaction, PrivateKey, Script, OpCode, P2PKH } from '@bsv/sdk'
-
-async function createMultisigOutput() {
-  // Create 2-of-2 multisig between two keys
-  const key1 = PrivateKey.fromWif('your-wif-1')
-  const key2 = PrivateKey.fromWif('your-wif-2')
-
-  const pubKey1 = key1.toPublicKey()
-  const pubKey2 = key2.toPublicKey()
-
-  // Create multisig locking script
-  const multisigScript = new Script()
-    .writeOpCode(OpCode.OP_2)
-    .writeBuffer(pubKey1.toDER())
-    .writeBuffer(pubKey2.toDER())
-    .writeOpCode(OpCode.OP_2)
-    .writeOpCode(OpCode.OP_CHECKMULTISIG)
-
-  // Fund the multisig output
-  const utxos = await fetchUtxos(key1.toAddress())
-
-  const tx = new Transaction()
-    .from(utxos)
-    .addOutput({
-      satoshis: 100000,
-      lockingScript: multisigScript
-    })
-    .change(key1.toAddress())
-    .sign(key1)
-
-  console.log('Multisig UTXO created')
-  console.log('Requires both signatures to spend')
-  console.log('TXID:', tx.id('hex'))
-  console.log('Output index: 0')
-
-  return tx
-}
-
-createMultisigOutput()
-```
+Do not broadcast exercise transactions until the source transactions,
+addresses, amounts, and network have been checked independently.
 
 ## Knowledge Check
 
-Test your understanding:
-
-1. **What does SIGHASH_ALL sign?**
-   - All inputs and all outputs
-
-2. **What is the default SIGHASH type in BSV?**
-   - SIGHASH_ALL | SIGHASH_FORKID (0x41)
-
-3. **What does SIGHASH_ANYONECANPAY do?**
-   - Signs only one input instead of all inputs
-
-4. **Why use SIGHASH_SINGLE?**
-   - Crowdfunding where each input is tied to specific output
-
-5. **What is the purpose of SIGHASH_FORKID?**
-   - Replay protection between chains
-
-6. **How many signatures does 2-of-3 multisig require?**
-   - 2 signatures from any of the 3 keys
-
-7. **Where is the signature placed in a P2PKH transaction?**
-   - In the unlocking script (scriptSig) of the input
-
-8. **What is signature malleability?**
-   - Ability to modify signature while keeping it valid
-
-9. **Can you change outputs after signing with SIGHASH_ALL?**
-   - No, SIGHASH_ALL commits to all outputs
-
-10. **What is the purpose of OP_0 in multisig unlocking scripts?**
-    - Workaround for off-by-one bug in OP_CHECKMULTISIG
+1. **Where does the private key go when signing with `@bsv/sdk`?**
+   - In the input's unlocking-script template.
+2. **Why must `fee()` run before `sign()`?**
+   - It computes output values for change, and signatures commit to outputs.
+3. **What arguments does `Transaction.sign()` accept?**
+   - None.
+4. **What does the default P2PKH scope commit to?**
+   - All inputs and all outputs, with `SIGHASH_FORKID`.
+5. **How do different inputs use different keys?**
+   - Attach a different unlocking template to each input.
+6. **Does a non-empty unlocking script prove validity?**
+   - No. Execute the scripts with `verify()`.
 
 ## Summary
 
-This lesson covered:
-- Transaction signing proves ownership and authorizes spending
-- SIGHASH types determine what parts of the transaction are signed
-- SIGHASH_ALL | SIGHASH_FORKID is the BSV default
-- Different SIGHASH types enable advanced patterns like crowdfunding
-- Multi-signature transactions require multiple signatures to spend
-- @bsv/sdk .sign() method handles signature creation automatically
-
-## Next Steps
-
-In the next lesson:
-- How to calculate transaction fees
-- Broadcasting transactions to the BSV network
-- SPV validation and merkle proofs
-- Transaction confirmation monitoring
+- Inputs carry their own unlocking-script templates.
+- `P2PKH.unlock()` selects the key and signature scope.
+- Change is calculated with `fee()` before signing.
+- `Transaction.sign()` takes no private-key argument.
+- `TransactionSignature` contains raw SIGHASH constants; there is no `SigHash`
+  export.
+- Multisignature scripts require a custom locking and unlocking template.
 
 Continue to [Lesson 4.5: Broadcasting and Fees →](./lesson-05-broadcasting-fees.md)
-
-## Additional Resources
-
-- [SIGHASH Flags](https://wiki.bitcoinsv.io/index.php/SIGHASH_flags)
-- [Transaction Signatures](https://wiki.bitcoinsv.io/index.php/Elliptic_Curve_Digital_Signature_Algorithm)
-- [Multi-Signature Transactions](https://wiki.bitcoinsv.io/index.php/Multi-signature)
-- [@bsv/sdk Signature Class](https://github.com/bitcoin-sv/ts-sdk)

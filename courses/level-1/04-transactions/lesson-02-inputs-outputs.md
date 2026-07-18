@@ -36,41 +36,33 @@ Input:
 ### Creating Inputs with @bsv/sdk
 
 ```typescript
-import { Transaction, UnlockingScript } from '@bsv/sdk'
+import { P2PKH, PrivateKey, Transaction } from '@bsv/sdk'
 
+const privateKey = PrivateKey.fromWif('L5EYT...')
+const sourceTransaction = Transaction.fromHex('01000000...')
 const tx = new Transaction()
 
-// Method 1: Using .from() with UTXO objects
-const utxos = [
-  {
-    txid: 'abc123...', // Previous transaction ID
-    vout: 0,           // Output index
-    satoshis: 10000,   // Value in satoshis
-    script: 'base64-encoded-locking-script' // scriptPubKey
-  }
-]
-
-tx.from(utxos)
-
-// Method 2: Adding inputs manually
-tx.inputs.push({
-  sourceTXID: 'abc123...',
+tx.addInput({
+  sourceTransaction,
   sourceOutputIndex: 0,
-  sequence: 0xffffffff,
-  unlockingScript: new UnlockingScript() // Empty for now
+  unlockingScriptTemplate: new P2PKH().unlock(privateKey),
+  sequence: 0xffffffff
 })
 ```
+
+The source transaction is more than a convenience: `fee()` needs the source
+output value, and the unlocking template needs the source locking script when
+it creates the signature. Keeping the complete source transaction also lets a
+wallet retain its Merkle-path evidence.
 
 ### UTXO Format
 
 When working with UTXOs, use this standard format:
 
 ```typescript
-interface UTXO {
-  txid: string       // Transaction ID (hex)
-  vout: number       // Output index
-  satoshis: number   // Value in satoshis
-  script: string     // Locking script (base64 or hex)
+interface SpendableOutput {
+  sourceTransaction: Transaction // Full transaction containing the output
+  sourceOutputIndex: number      // Output index within that transaction
 }
 ```
 
@@ -78,26 +70,44 @@ interface UTXO {
 
 ```typescript
 // Fetch UTXOs from WhatsOnChain API
-async function fetchUtxos(address: string): Promise<UTXO[]> {
+interface UnspentReference {
+  tx_hash: string
+  tx_pos: number
+  value: number
+}
+
+async function fetchSpendableOutputs(
+  address: string
+): Promise<SpendableOutput[]> {
   const response = await fetch(
     `https://api.whatsonchain.com/v1/bsv/main/address/${address}/unspent`
   )
-  const utxos = await response.json()
+  const refs = (await response.json()) as UnspentReference[]
 
-  return utxos.map((utxo: any) => ({
-    txid: utxo.tx_hash,
-    vout: utxo.tx_pos,
-    satoshis: utxo.value,
-    script: utxo.script // May need encoding conversion
+  return Promise.all(refs.map(async (ref) => {
+    const txResponse = await fetch(
+      `https://api.whatsonchain.com/v1/bsv/main/tx/${ref.tx_hash}/hex`
+    )
+    const rawTx = await txResponse.text()
+    return {
+      sourceTransaction: Transaction.fromHex(rawTx),
+      sourceOutputIndex: ref.tx_pos
+    }
   }))
 }
 
 // Use in transaction
 const address = '1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa'
-const utxos = await fetchUtxos(address)
+const spendableOutputs = await fetchSpendableOutputs(address)
+const privateKey = PrivateKey.fromWif('L5EYT...')
 
 const tx = new Transaction()
-tx.from(utxos)
+for (const spendable of spendableOutputs) {
+  tx.addInput({
+    ...spendable,
+    unlockingScriptTemplate: new P2PKH().unlock(privateKey)
+  })
+}
 ```
 
 ### Sequence Numbers
@@ -109,17 +119,19 @@ The sequence field (4 bytes) has multiple uses:
 - **BIP68**: Relative timelocks (version 2 transactions)
 
 ```typescript
-import { Transaction } from '@bsv/sdk'
+import { P2PKH, PrivateKey, Transaction } from '@bsv/sdk'
 
 const tx = new Transaction()
 tx.version = 2 // Required for BIP68
+const privateKey = PrivateKey.fromWif('L5EYT...')
+const sourceTransaction = Transaction.fromHex('01000000...')
 
 // Add input with relative timelock
-tx.inputs.push({
-  sourceTXID: 'abc123...',
+tx.addInput({
+  sourceTransaction,
   sourceOutputIndex: 0,
   sequence: 10, // Wait 10 blocks after previous TX confirms
-  unlockingScript: new UnlockingScript()
+  unlockingScriptTemplate: new P2PKH().unlock(privateKey)
 })
 ```
 
@@ -143,13 +155,13 @@ import { Transaction, P2PKH } from '@bsv/sdk'
 
 const tx = new Transaction()
 
-// Method 1: Using .to() for P2PKH payments
 const recipientAddress = '1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa'
 const amount = 50000 // satoshis
 
-tx.to(recipientAddress, amount)
+// Method 1: Use the P2PKH convenience method
+tx.addP2PKHOutput(recipientAddress, amount)
 
-// Method 2: Using P2PKH template
+// Method 2: Add an output with an explicit locking script
 const p2pkh = new P2PKH()
 tx.addOutput({
   satoshis: amount,
@@ -159,7 +171,7 @@ tx.addOutput({
 // Method 3: Manual output creation
 import { LockingScript } from '@bsv/sdk'
 
-tx.outputs.push({
+tx.addOutput({
   satoshis: amount,
   lockingScript: new LockingScript() // Custom script
 })
@@ -188,17 +200,15 @@ console.log('Script:', lockingScript.toHex())
 **OP_RETURN (Data Storage):**
 
 ```typescript
-import { Transaction, Script, OpCode } from '@bsv/sdk'
-
-const tx = new Transaction()
+import { Script, OP, Utils } from '@bsv/sdk'
 
 // Create OP_RETURN output
-const data = Buffer.from('Hello, BSV!')
+const data = Utils.toArray('Hello, BSV!', 'utf8')
 
 const dataScript = new Script()
-  .writeOpCode(OpCode.OP_FALSE)
-  .writeOpCode(OpCode.OP_RETURN)
-  .writeBuffer(data)
+  .writeOpCode(OP.OP_FALSE)
+  .writeOpCode(OP.OP_RETURN)
+  .writeBin(data)
 
 tx.addOutput({
   satoshis: 0, // OP_RETURN outputs can be 0
@@ -218,30 +228,42 @@ import { Transaction } from '@bsv/sdk'
 const tx = new Transaction()
 
 // Valid outputs
-tx.to('1A1zP1...', 1) // 1 satoshi minimum
-tx.to('1A1zP1...', 100000000) // 1 BSV
-tx.to('1A1zP1...', 2100000000000000) // Maximum supply
+tx.addP2PKHOutput('1A1zP1...', 1) // 1 satoshi minimum
+tx.addP2PKHOutput('1A1zP1...', 100000000) // 1 BSV
+tx.addP2PKHOutput('1A1zP1...', 2100000000000000) // Maximum supply
 
 // Invalid output (will throw error)
-// tx.to('1A1zP1...', 0) // Must be > 0 for P2PKH
+// Application policy may reject uneconomically small P2PKH outputs.
 ```
 
 ## Change Outputs
 
 When inputs exceed outputs, the difference becomes the transaction fee. To avoid losing funds, create a change output.
 
-### Automatic Change Management
+### Change Management with `fee()`
 
 ```typescript
-import { Transaction, PrivateKey } from '@bsv/sdk'
+import { P2PKH, PrivateKey, SatoshisPerKilobyte, Transaction } from '@bsv/sdk'
 
 const privateKey = PrivateKey.fromWif('L5EYT...')
 const changeAddress = privateKey.toAddress()
 
+const sourceTransaction = Transaction.fromHex('01000000...')
 const tx = new Transaction()
-  .from(utxos) // Total: 100,000 satoshis
-  .to('1RecipientAddress', 40000) // 40,000 to recipient
-  .change(changeAddress) // Remaining goes to change (minus fee)
+
+tx.addInput({
+  sourceTransaction,
+  sourceOutputIndex: 0,
+  unlockingScriptTemplate: new P2PKH().unlock(privateKey)
+})
+tx.addP2PKHOutput('1RecipientAddress', 40000)
+tx.addOutput({
+  lockingScript: new P2PKH().lock(changeAddress),
+  change: true
+})
+
+await tx.fee(new SatoshisPerKilobyte(50))
+await tx.sign()
 
 // Transaction will calculate:
 // Inputs: 100,000 satoshis
@@ -296,13 +318,13 @@ Minimize number of inputs by using largest UTXOs first.
 
 ```typescript
 function selectCoinsLargestFirst(
-  utxos: UTXO[],
+  utxos: Array<SpendableOutput & { satoshis: number }>,
   targetAmount: number
-): UTXO[] {
+): Array<SpendableOutput & { satoshis: number }> {
   // Sort by value descending
   const sorted = [...utxos].sort((a, b) => b.satoshis - a.satoshis)
 
-  const selected: UTXO[] = []
+  const selected: Array<SpendableOutput & { satoshis: number }> = []
   let total = 0
 
   for (const utxo of sorted) {
@@ -322,7 +344,12 @@ function selectCoinsLargestFirst(
 }
 
 // Usage
-const utxos = await fetchUtxos(address)
+const utxos = spendableOutputs.map((spendable) => ({
+  ...spendable,
+  satoshis: spendable.sourceTransaction.outputs[
+    spendable.sourceOutputIndex
+  ].satoshis ?? 0
+}))
 const target = 100000 // Need 100,000 satoshis
 const selected = selectCoinsLargestFirst(utxos, target)
 
@@ -336,13 +363,13 @@ Consolidate dust by using smallest UTXOs first.
 
 ```typescript
 function selectCoinsSmallestFirst(
-  utxos: UTXO[],
+  utxos: Array<SpendableOutput & { satoshis: number }>,
   targetAmount: number
-): UTXO[] {
+): Array<SpendableOutput & { satoshis: number }> {
   // Sort by value ascending
   const sorted = [...utxos].sort((a, b) => a.satoshis - b.satoshis)
 
-  const selected: UTXO[] = []
+  const selected: Array<SpendableOutput & { satoshis: number }> = []
   let total = 0
 
   for (const utxo of sorted) {
@@ -368,10 +395,10 @@ Optimal solution that minimizes change (used by Bitcoin Core).
 
 ```typescript
 function selectCoinsBranchAndBound(
-  utxos: UTXO[],
+  utxos: Array<SpendableOutput & { satoshis: number }>,
   targetAmount: number,
   feeRate: number
-): UTXO[] {
+): Array<SpendableOutput & { satoshis: number }> {
   // Simplified implementation
   // Real implementation uses branch and bound algorithm
 
@@ -394,7 +421,7 @@ function selectCoinsBranchAndBound(
 Create a complete transaction with inputs, outputs, and change.
 
 ```typescript
-import { Transaction, PrivateKey } from '@bsv/sdk'
+import { P2PKH, PrivateKey, Transaction } from '@bsv/sdk'
 
 async function createPayment() {
   // Setup
@@ -403,20 +430,34 @@ async function createPayment() {
   const recipientAddress = '1RecipientAddress...'
 
   // Fetch UTXOs
-  const utxos = await fetchUtxos(myAddress)
+  const spendableOutputs = await fetchSpendableOutputs(myAddress)
 
   // Create transaction
   const tx = new Transaction()
-    .from(utxos) // Add all UTXOs as inputs
-    .to(recipientAddress, 50000) // Send 50,000 sats
-    .change(myAddress) // Return change to self
+  for (const spendable of spendableOutputs) {
+    tx.addInput({
+      ...spendable,
+      unlockingScriptTemplate: new P2PKH().unlock(privateKey)
+    })
+  }
+  tx.addP2PKHOutput(recipientAddress, 50000)
+  tx.addOutput({
+    lockingScript: new P2PKH().lock(myAddress),
+    change: true
+  })
+  await tx.fee()
+  await tx.sign()
 
   console.log('Transaction created:')
   console.log('Inputs:', tx.inputs.length)
   console.log('Outputs:', tx.outputs.length)
 
   // Calculate totals
-  const inputTotal = utxos.reduce((sum, u) => sum + u.satoshis, 0)
+  const inputTotal = spendableOutputs.reduce((sum, spendable) => {
+    return sum + (spendable.sourceTransaction.outputs[
+      spendable.sourceOutputIndex
+    ].satoshis ?? 0)
+  }, 0)
   const outputTotal = tx.outputs.reduce((sum, o) => sum + (o.satoshis || 0), 0)
 
   console.log('Input total:', inputTotal)
@@ -434,20 +475,30 @@ createPayment()
 Send to multiple recipients in one transaction.
 
 ```typescript
-import { Transaction, PrivateKey } from '@bsv/sdk'
+import { P2PKH, PrivateKey, Transaction } from '@bsv/sdk'
 
 async function createMultiPayment() {
   const privateKey = PrivateKey.fromWif('L5EYT...')
   const myAddress = privateKey.toAddress()
 
-  const utxos = await fetchUtxos(myAddress)
+  const spendableOutputs = await fetchSpendableOutputs(myAddress)
 
   const tx = new Transaction()
-    .from(utxos)
-    .to('1FirstRecipient...', 20000)
-    .to('1SecondRecipient...', 30000)
-    .to('1ThirdRecipient...', 40000)
-    .change(myAddress)
+  for (const spendable of spendableOutputs) {
+    tx.addInput({
+      ...spendable,
+      unlockingScriptTemplate: new P2PKH().unlock(privateKey)
+    })
+  }
+  tx.addP2PKHOutput('1FirstRecipient...', 20000)
+  tx.addP2PKHOutput('1SecondRecipient...', 30000)
+  tx.addP2PKHOutput('1ThirdRecipient...', 40000)
+  tx.addOutput({
+    lockingScript: new P2PKH().lock(myAddress),
+    change: true
+  })
+  await tx.fee()
+  await tx.sign()
 
   console.log('Multi-payment transaction:')
   console.log('Outputs:', tx.outputs.length) // 4 (3 payments + change)
@@ -463,31 +514,38 @@ createMultiPayment()
 Store data on-chain with a payment.
 
 ```typescript
-import { Transaction, PrivateKey, Script, OpCode } from '@bsv/sdk'
+import { P2PKH, PrivateKey, Script, OP, Transaction, Utils } from '@bsv/sdk'
 
 async function createDataTransaction() {
   const privateKey = PrivateKey.fromWif('L5EYT...')
   const myAddress = privateKey.toAddress()
 
-  const utxos = await fetchUtxos(myAddress)
+  const spendableOutputs = await fetchSpendableOutputs(myAddress)
 
   // Create OP_RETURN script
-  const data = Buffer.from('Hello, blockchain!')
+  const data = Utils.toArray('Hello, blockchain!', 'utf8')
   const dataScript = new Script()
-    .writeOpCode(OpCode.OP_FALSE)
-    .writeOpCode(OpCode.OP_RETURN)
-    .writeBuffer(data)
+    .writeOpCode(OP.OP_FALSE)
+    .writeOpCode(OP.OP_RETURN)
+    .writeBin(data)
 
   const tx = new Transaction()
-    .from(utxos)
-    .addOutput({
-      satoshis: 0,
-      lockingScript: dataScript
+  for (const spendable of spendableOutputs) {
+    tx.addInput({
+      ...spendable,
+      unlockingScriptTemplate: new P2PKH().unlock(privateKey)
     })
-    .change(myAddress)
+  }
+  tx.addOutput({ satoshis: 0, lockingScript: dataScript })
+  tx.addOutput({
+    lockingScript: new P2PKH().lock(myAddress),
+    change: true
+  })
+  await tx.fee()
+  await tx.sign()
 
   console.log('Data transaction created')
-  console.log('Data stored:', data.toString())
+  console.log('Data bytes:', data)
 
   return tx
 }
@@ -503,11 +561,11 @@ Build a coin selection function with multiple strategies.
 type CoinSelectionStrategy = 'largest' | 'smallest' | 'random'
 
 function selectCoins(
-  utxos: UTXO[],
+  utxos: Array<{ txid: string, vout: number, satoshis: number }>,
   targetAmount: number,
   strategy: CoinSelectionStrategy = 'largest'
-): UTXO[] {
-  let sorted: UTXO[]
+): Array<{ txid: string, vout: number, satoshis: number }> {
+  let sorted: Array<{ txid: string, vout: number, satoshis: number }>
 
   switch (strategy) {
     case 'largest':
@@ -521,7 +579,7 @@ function selectCoins(
       break
   }
 
-  const selected: UTXO[] = []
+  const selected: Array<{ txid: string, vout: number, satoshis: number }> = []
   let total = 0
 
   for (const utxo of sorted) {
@@ -595,7 +653,8 @@ This lesson covered:
 - Transaction outputs create new UTXOs with locking scripts and values
 - Change outputs return excess value to avoid losing funds
 - Coin selection strategies optimize UTXO usage
-- @bsv/sdk provides .from(), .to(), and .change() for easy transaction building
+- @bsv/sdk uses `addInput()` and `addOutput()`; change outputs use `change: true`
+- `fee()` computes change before the parameterless `sign()` call
 - OP_RETURN outputs enable data storage on-chain
 
 ## Next Steps
