@@ -5,7 +5,7 @@
     "": {
       "name": "1sat-university",
       "dependencies": {
-        "@bsv/sdk": "latest",
+        "@bsv/sdk": "^2.5.0",
         "bitcoin-auth": "latest",
         "bitcoin-backup": "latest",
         "bsv-bap": "latest",
@@ -24,7 +24,7 @@
     },
   },
   "packages": {
-    "@bsv/sdk": ["@bsv/sdk@1.7.5", "", {}, "sha512-31skOshDEPSOji9YbDsgoVUBD1Yvzl7UNrf4t3r8Go8994f/NrXcWZaCpoTk0G3/jh5CDLObQVITVaKPyUUGPQ=="],
+    "@bsv/sdk": ["@bsv/sdk@2.5.0", "", {}, "sha512-Y1j9iEjpcY09Jvr3HcoXQO2dhn/qEAHsEi+S/yqvu/hwkx2OdH+UlFbEE4na97lNO0UzrIUYFZIL7FJxUSje2w=="],
 
     "@eslint-community/eslint-utils": ["@eslint-community/eslint-utils@4.9.0", "", { "dependencies": { "eslint-visitor-keys": "^3.4.3" }, "peerDependencies": { "eslint": "^6.0.0 || ^7.0.0 || >=8.0.0" } }, "sha512-ayVFHdtZ+hsq1t2Dy24wCmGXGe4q9Gu3smhLYALJrr473ZH27MsnSL+LKUlimp4BWJqMDMLmPpx/Q9R3OAlL4g=="],
 
