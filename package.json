@@ -33,20 +33,20 @@
     "url": "https://github.com/yourusername/1sat-university.git"
   },
   "dependencies": {
-    "@bsv/sdk": "latest",
+    "@bsv/sdk": "^2.5.0",
     "bitcoin-auth": "latest",
-    "bitcoin-backup": "latest", 
+    "bitcoin-backup": "latest",
     "bsv-bap": "latest",
-    "js-1sat-ord": "latest",
-    "marked": "^14.1.4",
+    "chalk": "^5.6.2",
     "gray-matter": "^4.0.3",
-    "chalk": "^5.6.2"
+    "js-1sat-ord": "latest",
+    "marked": "^14.1.4"
   },
   "devDependencies": {
     "@types/bun": "latest",
     "@types/node": "^22.10.2",
-    "typescript": "^5.7.2",
+    "eslint": "^9.17.0",
     "prettier": "^3.4.2",
-    "eslint": "^9.17.0"
+    "typescript": "^5.7.2"
   }
 }
